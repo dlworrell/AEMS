@@ -75,10 +75,12 @@
     "dlworrell/Catylist:fitment/source:394d9c6a68a98af611d46752c2aa62751dd73b07": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:1964c332e9d7",
     "dlworrell/Catylist:fitment/source:8d1a65dead043e011efb15c98283ffc53776d1e9": "success:fitment \u2192 main is the ADR-0013 promotion path:fbbeebe891f2",
     "dlworrell/Catylist:fitment/source:99237b98628f45ede7c101af2458c073b679a0cb": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:40ce092a67b3",
+    "dlworrell/Catylist:fitment/source:b28a8385ddb6e93cd1d08d4ad920a8daf040af6d": "success:fitment \u2192 main is the ADR-0013 promotion path:c9519aa4a3e3",
     "dlworrell/Catylist:fitment/source:cc8a1f671764dd42c6b5473015c344e3b2a5dfad": "success:fitment \u2192 main is the ADR-0013 promotion path:e657610cdb7c",
+    "dlworrell/Catylist:fitment/source:e565780d67bfee3a00a48dc03a109dc100c9a191": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:1cb9d9a64c8e",
     "dlworrell/Catylist:fitment:8d1a65dead043e011efb15c98283ffc53776d1e9": "success:Ready for release:f54ec9bd8699",
     "dlworrell/Catylist:fitment:ada1dbb9e68206e3d7139ecd151f7ba238f62dc1": "success:Ready for release:c6be908528d8",
-    "dlworrell/Catylist:fitment:b28a8385ddb6e93cd1d08d4ad920a8daf040af6d": "success:Ready for release:2e5996f94f25",
+    "dlworrell/Catylist:fitment:b28a8385ddb6e93cd1d08d4ad920a8daf040af6d": "success:Ready for release:4aac58e3157c",
     "dlworrell/Catylist:fitment:c440c92cea3ed01f6f36918b1dfed6704426945d": "success:Ready for release:d0c693a9f2f7",
     "dlworrell/Catylist:fitment:cc8a1f671764dd42c6b5473015c344e3b2a5dfad": "success:Ready for release:c4c2622973f5",
     "dlworrell/EWT:fitment/source:12ca2e2cbb51fda853b5383dd0d67ff1413a9a20": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:cbdcf7768e5f",
@@ -139,7 +141,7 @@
     "dlworrell/atarix:fitment/source:e245ca32b0f02b0354b11101f9ca0670cc14d2fb": "success:fitment \u2192 main is the ADR-0013 promotion path:6d86f5524f8d",
     "dlworrell/atarix:fitment/source:ea5e0508f24a098886cd434f0161249ab0801b3c": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:044ea6c344e5",
     "dlworrell/atarix:fitment/source:ea7d10d404ce287eabdf794cda5f83b03ad8a5f4": "success:fitment \u2192 main is the ADR-0013 promotion path:b5592d139d13",
-    "dlworrell/atarix:fitment:0b52e6d0085a7a64cec118c98d29e00c3b9e0216": "success:Ready for release:6774ce6dd4d0",
+    "dlworrell/atarix:fitment:0b52e6d0085a7a64cec118c98d29e00c3b9e0216": "success:Ready for release:5611fffe3b34",
     "dlworrell/atarix:fitment:1b6c52c2861b7cc85073069dac34376d64cd3e16": "failure:Not ready for release:e77e252a8413",
     "dlworrell/atarix:fitment:1c6131481424dac74ebca1412260a394831914f5": "success:Ready for release:ccc51cd67fe0",
     "dlworrell/atarix:fitment:21b7b10750527157d8be9481110613727302ad98": "success:Ready for release:84c35d8e0e7c",
@@ -267,12 +269,13 @@
     "dlworrell/evo:fitment:d6d1b795ef658fc40394f4e0e7ec627b70ec45c9": "failure:Not ready for release:1fbd3956d454",
     "dlworrell/evo:fitment:e08409f4ddc75057bce3b92c64df84c61834618c": "failure:Not ready for release:48958b2cff64",
     "dlworrell/evo:fitment:f5a875225c994e929cc01c939d0aa3135dd26443": "success:Ready for release:d5b0d3921e55",
+    "dlworrell/herkules-1934-english:fitment/source:0a398abcab006e5164a771843586d86b56a658cf": "success:fitment \u2192 main is the ADR-0013 promotion path:59a1e0b7e18c",
     "dlworrell/herkules-1934-english:fitment/source:7cb9526c47ca8af74efe5a3efca1f967a6b532a9": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:41e7e33ea918",
     "dlworrell/herkules-1934-english:fitment/source:81e7fa00fc305c28b0d52be8114786452e86ed33": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:0d94e967328f",
     "dlworrell/herkules-1934-english:fitment/source:8fe4c0b00a5c98cd5f63362b9d65687ded5f914b": "success:fitment \u2192 main is the ADR-0013 promotion path:26cc471e51b8",
     "dlworrell/herkules-1934-english:fitment/source:bd817f02b3c7541dffa9099288928f17030b03fc": "success:fitment \u2192 main is the ADR-0013 promotion path:26cc471e51b8",
     "dlworrell/herkules-1934-english:fitment/source:e2eb93ca4c24fadb6faecc4d84b7de1ad20b1ac9": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:3430f7c0c43a",
-    "dlworrell/herkules-1934-english:fitment:0a398abcab006e5164a771843586d86b56a658cf": "success:Ready for release:7c157f1fd0ca",
+    "dlworrell/herkules-1934-english:fitment:0a398abcab006e5164a771843586d86b56a658cf": "success:Ready for release:faef952b3af0",
     "dlworrell/herkules-1934-english:fitment:8fe4c0b00a5c98cd5f63362b9d65687ded5f914b": "failure:Not ready for release:fb69cce88854",
     "dlworrell/herkules-1934-english:fitment:bd817f02b3c7541dffa9099288928f17030b03fc": "success:Ready for release:9ebc222b275b",
     "dlworrell/herkules-1934-english:fitment:dab5f10e5c817700826779633cc8819efddafdcb": "success:Ready for release:07557d7a1242",
@@ -281,6 +284,7 @@
     "dlworrell/openCUDA:fitment/source:0cc52e606d8f7a05086811cae898e66617a9bc55": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:b75013b43c68",
     "dlworrell/openCUDA:fitment/source:afdec1a2743ccf341cca3473da3573f6e6e0c6d2": "success:fitment \u2192 main is the ADR-0013 promotion path:fbbeebe891f2",
     "dlworrell/openCUDA:fitment:6a33ba6ad41bda5de235fcee55e1d80e5024c9df": "success:Ready for release:c4c15bcd1117",
+    "dlworrell/openCUDA:fitment:736cdba879ace9c3f7c9333bccff66df4ff69798": "success:Ready for release:3d79eb949bfa",
     "dlworrell/openCUDA:fitment:afdec1a2743ccf341cca3473da3573f6e6e0c6d2": "success:Ready for release:8cf91105b829",
     "dlworrell/openCUDA:fitment:d0db5d5c0847f300801b9d3587099a5ad29d803a": "failure:Not ready for release:478b9f9635b7",
     "dlworrell/repo_templates:fitment/source:8c418ec6fbd14b7179474c8fbe1862c0956a6731": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:fea35337eccd",
@@ -335,7 +339,7 @@
       "reviewed": "0a398abcab006e5164a771843586d86b56a658cf"
     },
     "dlworrell/openCUDA": {
-      "reviewed": "afdec1a2743ccf341cca3473da3573f6e6e0c6d2"
+      "reviewed": "736cdba879ace9c3f7c9333bccff66df4ff69798"
     },
     "dlworrell/repo_templates": {
       "reviewed": "e2b70f82063f1d9bd7f47c095ce6bea199109ccd"
