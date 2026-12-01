@@ -156,6 +156,7 @@
     "dlworrell/atarix:fitment:756eea9fa28733be55ab2e01c515f8105be0bcfb": "success:Ready for release:67755224c23e",
     "dlworrell/atarix:fitment:a73f71f2a0ea236992d480dd0310e0c79a24b17c": "success:Ready for release:9719bc16bfdf",
     "dlworrell/atarix:fitment:e245ca32b0f02b0354b11101f9ca0670cc14d2fb": "success:Ready for release:6c1da80d8c7a",
+    "dlworrell/atarix:fitment:e820eb4e30c962f35fd998263a6451fd30b5fe00": "failure:Not ready for release:1fbd3956d454",
     "dlworrell/atarix:fitment:ea7d10d404ce287eabdf794cda5f83b03ad8a5f4": "success:Ready for release:a36c993446fb",
     "dlworrell/atarix:fitment:eaa04cd9a586bb21106042320f279f372ac79c2f": "failure:Not ready for release:e77e252a8413",
     "dlworrell/code-noodling:fitment/source:0ce2d289726dbddfa240d9fbe0b1ac629179bf4e": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:b60674edd71e",
@@ -224,6 +225,7 @@
     "dlworrell/code-noodling:fitment:7ae0fb9ac603de51056cc50dea5ffdaa0ae71e47": "failure:Not ready for release:30cf279cf87a",
     "dlworrell/code-noodling:fitment:85bab74a6efdf6d497ee4f070e57965bcb4463ba": "success:Ready for release:52cb74363c12",
     "dlworrell/code-noodling:fitment:a262dfcf6903a09c0d6360cf5b6ed9995ebe51fe": "success:Ready for release:c1183ef5fb60",
+    "dlworrell/code-noodling:fitment:be00d4e2be62cff945de7c730062968cf42dc5ea": "failure:Not ready for release:923e0ae827da",
     "dlworrell/code-noodling:fitment:d65f912f20f42b45dca4c3961ad4f92784f39df8": "success:Ready for release:8e795cea1ecb",
     "dlworrell/code-noodling:fitment:d6b8fbf941f9950968fdb7ae3e7522587ac84fa5": "success:Ready for release:353794ef7909",
     "dlworrell/code-noodling:fitment:d8784a2193ee177337a02bf5299f1366b315efd2": "success:Ready for release:6791afb3e57b",
@@ -331,10 +333,10 @@
       "reviewed": "5bd8da8bfad3c325a4a13735f4f8f36b724a2281"
     },
     "dlworrell/atarix": {
-      "reviewed": "0b52e6d0085a7a64cec118c98d29e00c3b9e0216"
+      "reviewed": "e820eb4e30c962f35fd998263a6451fd30b5fe00"
     },
     "dlworrell/code-noodling": {
-      "reviewed": "e27c4867f163f1baf696618ba090bd1121a88321"
+      "reviewed": "be00d4e2be62cff945de7c730062968cf42dc5ea"
     },
     "dlworrell/engineering-docs-toolkit": {
       "reviewed": "c242c06ec10771efe754f8a48448411b67a9c8ee"
