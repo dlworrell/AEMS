@@ -269,6 +269,7 @@
     "dlworrell/evo:fitment:0551c6b18bdeababbfb15f55262ca1b059ebe909": "failure:Not ready for release:d23f9d5755a6",
     "dlworrell/evo:fitment:0977291deb79ae5c7d4b8bfff76e551cbd22491e": "failure:Not ready for release:17084cb7372b",
     "dlworrell/evo:fitment:3718af1dee45db98fbb054faf08e578ca3150f4e": "failure:Not ready for release:16f510f1004d",
+    "dlworrell/evo:fitment:3f12650167e65c0f2846991e9bc2d3839981d6fb": "failure:Not ready for release:e6fa8f1555cb",
     "dlworrell/evo:fitment:4ab2502b183aac45a3248e9cb33d1d97c6ff3355": "success:Ready for release:8af0feece047",
     "dlworrell/evo:fitment:53fa9152295ad1a173cfa79f73850be771822f9e": "failure:Not ready for release:48958b2cff64",
     "dlworrell/evo:fitment:5cf03a1560317bf8e41a991ff1e751ae0620e527": "success:Ready for release:f45a6d14c0b5",
@@ -344,7 +345,7 @@
       "reviewed": "c242c06ec10771efe754f8a48448411b67a9c8ee"
     },
     "dlworrell/evo": {
-      "reviewed": "0977291deb79ae5c7d4b8bfff76e551cbd22491e"
+      "reviewed": "3f12650167e65c0f2846991e9bc2d3839981d6fb"
     },
     "dlworrell/herkules-1934-english": {
       "reviewed": "0a398abcab006e5164a771843586d86b56a658cf"
