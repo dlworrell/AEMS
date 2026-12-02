@@ -18,6 +18,7 @@ import dataclasses
 import datetime as dt
 import json
 import os
+import re
 from pathlib import Path
 import sys
 from typing import Any
@@ -35,6 +36,8 @@ BOARD_LABEL = "pipeline-board"
 STAMP_PREFIX = "_Updated "
 RECENT_DAYS = 14
 MAX_RECENT = 10
+RING0_APP_ID = 5474337
+COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 
 
 class BoardError(RuntimeError):
@@ -66,6 +69,7 @@ class RepoStatus:
     changes: list[Change] = dataclasses.field(default_factory=list)
     release: str | None = None
     problem: str | None = None
+    fitment_gate: str | None = None
 
 
 def load_repositories(path: Path) -> list[str]:
@@ -114,13 +118,68 @@ def _carrier(gh: Client, repo: str, sha: str, carriers: list[dict[str, Any]]) ->
     return None
 
 
+def _ring0_check(gh: Client, repo: str, sha: str, name: str) -> dict[str, Any] | None:
+    """Use only the required producer's latest result on this exact commit."""
+    query = "fitment%2Fsource" if name == "fitment/source" else name
+    response = gh.get(f"/repos/{repo}/commits/{sha}/check-runs?check_name={query}&filter=all&per_page=100")
+    runs = [run for run in response.get("check_runs", []) if run.get("name") == name
+            and run.get("head_sha") == sha and (run.get("app") or {}).get("id") == RING0_APP_ID]
+    return max(runs, key=lambda run: run["id"], default=None)
+
+
+def _gate_reason(repo: str, run: dict[str, Any] | None) -> str:
+    if not run or run.get("status") != "completed":
+        return "waiting on Ring 0 `fitment`; inspect the Fitment Cycle"
+    summary = (run.get("output") or {}).get("summary") or ""
+    if run.get("conclusion") == "success":
+        reason = "Ring 0 fitment review passed; waiting for the release-candidate PR to open"
+    else:
+        blockers = []
+        if "- Tests:" in summary:
+            blockers.append("hosted checks")
+        if "- Review:" in summary:
+            blockers.append("review unavailable")
+        if "- Open blocker or major fitment issues:" in summary:
+            blockers.append("open reviewer findings")
+        reason = "fitment held: " + (", ".join(blockers) or "inspect the Ring 0 gate")
+    return f"{reason} ([last fitment gate](https://github.com/{repo}/runs/{run['id']}))"
+
+
+def _promotion_status(gh: Client, repo: str, detail: dict[str, Any], *, candidate: bool) -> str:
+    sha = (detail.get("head") or {}).get("sha") or ""
+    if not isinstance(sha, str) or not COMMIT_SHA.fullmatch(sha):
+        return "cannot verify the candidate SHA; refresh GitHub"
+    prefix = f"[`{sha[:12]}`](https://github.com/{repo}/commit/{sha}): "
+    source = _ring0_check(gh, repo, sha, "fitment/source")
+    if not source or source.get("status") != "completed":
+        return prefix + "waiting on Ring 0 `fitment/source`; inspect the Fitment Cycle"
+    if source.get("conclusion") != "success":
+        return prefix + f"Ring 0 [`fitment/source`](https://github.com/{repo}/runs/{source['id']}) did not pass"
+    review = ""
+    if candidate:
+        gate = _ring0_check(gh, repo, sha, "fitment")
+        if not gate or gate.get("status") != "completed" or gate.get("conclusion") != "success":
+            return prefix + _gate_reason(repo, gate)
+        review = f" ([fitment review](https://github.com/{repo}/runs/{gate['id']}))"
+    if detail.get("draft"):
+        return prefix + "draft; the owner must mark it ready"
+    state = detail.get("mergeable_state")
+    if state == "clean":
+        return prefix + "ready to merge; owner action" + review
+    if state == "dirty":
+        return prefix + "merge conflict; resolve it before promotion"
+    if state == "behind":
+        return prefix + "behind the base branch; inspect GitHub’s update requirement"
+    return prefix + "Ring 0 gates passed; inspect hosted checks, reviews, or other GitHub merge requirements" + review
+
+
 def inspect(gh: Client, repo: str, now: dt.datetime) -> RepoStatus:
     meta = gh.get(f"/repos/{repo}")
     status = RepoStatus(repository=repo, default=meta["default_branch"])
     main = status.default
     try:
         gh.get(f"/repos/{repo}/branches/{DAILY}")
-        gh.get(f"/repos/{repo}/branches/{FITMENT}")
+        fitment_branch = gh.get(f"/repos/{repo}/branches/{FITMENT}")
     except GitHubError:
         status.problem = "dev-daily or fitment branch missing"
         return status
@@ -142,7 +201,12 @@ def inspect(gh: Client, repo: str, now: dt.datetime) -> RepoStatus:
             status.stray.append(entry)  # skips the flow; the fitment/source check blocks it
     for entry in status.open_promotion + status.open_candidate:
         detail = gh.get(f"/repos/{repo}/pulls/{entry['number']}")
-        entry["ready"] = detail.get("mergeable_state") == "clean"
+        entry["gate_status"] = _promotion_status(gh, repo, detail, candidate=entry in status.open_candidate)
+    if status.waiting_candidate and not status.open_candidate:
+        head = (fitment_branch.get("commit") or {}).get("sha") or ""
+        if COMMIT_SHA.fullmatch(head):
+            status.fitment_gate = (f"[`{head[:12]}`](https://github.com/{repo}/commit/{head}): "
+                                   + _gate_reason(repo, _ring0_check(gh, repo, head, "fitment")))
 
     releases = gh.get_all(f"/repos/{repo}/releases?per_page=1", limit=1)
     status.release = releases[0]["tag_name"] if releases else None
@@ -198,16 +262,17 @@ def render(statuses: list[RepoStatus], now: dt.datetime) -> str:
     for s in statuses:
         for pr in s.open_promotion:
             needs.append(f"- **{s.repository}** promotion {_link(s.repository, pr['number'])} "
-                         f"(dev-daily → fitment): {'ready to merge' if pr.get('ready') else 'waiting on checks'}")
+                         f"(dev-daily → fitment): {pr['gate_status']}")
         for pr in s.open_candidate:
             needs.append(f"- **{s.repository}** release candidate {_link(s.repository, pr['number'])} "
-                         f"(fitment → main): {'ready to merge' if pr.get('ready') else 'waiting on checks'}")
+                         f"(fitment → {s.default}): {pr['gate_status']}")
         for pr in s.stray:
             needs.append(f"- **{s.repository}** {_link(s.repository, pr['number'])} targets main directly "
                          f"({pr['author']}); route it through dev-daily or close it")
         if s.waiting_candidate and not s.open_candidate and not s.problem:
-            needs.append(f"- **{s.repository}**: {s.waiting_candidate} commit(s) on fitment are not on main yet; "
-                         "the fitment cycle opens the release candidate once fitment passes")
+            detail = s.fitment_gate or "the fitment cycle opens a release candidate once fitment passes"
+            needs.append(f"- **{s.repository}**: {s.waiting_candidate} commit(s) on fitment are not on "
+                         f"{s.default} yet; {detail}")
     lines += ["## Needs you", ""] + (needs or ["Nothing to merge right now."]) + [""]
 
     lines += ["## Stages", "",
