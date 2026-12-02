@@ -17,6 +17,12 @@ spec.loader.exec_module(pb)
 
 NOW = dt.datetime(2026, 11, 1, 19, 0, tzinfo=dt.timezone.utc)
 REPO = "dlworrell/demo"
+HEAD = "a" * 40
+
+
+def check(name, *, app=pb.RING0_APP_ID, sha=HEAD, conclusion="success", summary="", run_id=51):
+    return {"name": name, "head_sha": sha, "app": {"id": app}, "id": run_id,
+            "status": "completed", "conclusion": conclusion, "output": {"summary": summary}}
 
 
 def pull(number, base, head, merged=None, sha=None, title="t", user="dlworrell"):
@@ -29,7 +35,7 @@ class FakeGitHub:
     """Commit graph: a topic merged into dev-daily (t1) promoted (p1) and released (r1); t2 only on fitment."""
 
     def __init__(self, contains=None, branches=True, open_pulls=None, fail=None, mergeable="clean",
-                 promotions=None, candidates=None):
+                 promotions=None, candidates=None, checks=None):
         self.contains = contains if contains is not None else {
             ("t1", "fitment"), ("t1", "main"), ("t1", "v1.0.0"), ("t1", "p1"), ("t1", "r1"),
             ("t2", "fitment"), ("t2", "p2")}
@@ -39,6 +45,7 @@ class FakeGitHub:
             pull(7, "main", "dependabot/pip/x", user="dependabot[bot]")]
         self.fail = fail            # path fragment whose GET raises GitHubError(500)
         self.mergeable = mergeable
+        self.checks = checks if checks is not None else [check("fitment/source"), check("fitment")]
         self.promotions = promotions if promotions is not None else [
             pull(4, "fitment", "dev-daily", "2026-10-30T06:00:00Z", "p1"),
             pull(6, "fitment", "dev-daily", "2026-10-31T06:00:00Z", "p2")]
@@ -55,7 +62,7 @@ class FakeGitHub:
         if "/branches/" in path:
             if not self.branches:
                 raise pb.GitHubError(404, "Branch not found")
-            return {}
+            return {"commit": {"sha": HEAD}}
         if "/compare/" in path:
             base, head = path.rsplit("/compare/", 1)[1].split("...")
             if base == "fitment" and head == "dev-daily":
@@ -64,7 +71,9 @@ class FakeGitHub:
                 return {"ahead_by": 2}
             return {"status": "ahead" if (base, head) in self.contains else "diverged"}
         if path.startswith(f"/repos/{REPO}/pulls/"):
-            return {"mergeable_state": self.mergeable}
+            return {"mergeable_state": self.mergeable, "head": {"sha": HEAD}}
+        if "/check-runs?" in path:
+            return {"check_runs": self.checks}
         raise AssertionError(path)
 
     def get_all(self, path, limit=1000):
@@ -100,7 +109,7 @@ class PipelineBoardTests(unittest.TestCase):
         self.assertEqual([p["number"] for p in status.open_topic], [9])
         self.assertEqual([p["number"] for p in status.open_candidate], [8])
         self.assertEqual([p["number"] for p in status.stray], [7])
-        self.assertTrue(status.open_candidate[0]["ready"])
+        self.assertIn("ready to merge; owner action", status.open_candidate[0]["gate_status"])
         changes = {c.number: c for c in status.changes}
         self.assertNotIn(3, changes)  # older than the window
         self.assertEqual((changes[1].stage, changes[1].promotion, changes[1].candidate, changes[1].release),
@@ -118,6 +127,26 @@ class PipelineBoardTests(unittest.TestCase):
                       "(https://github.com/dlworrell/demo/pull/4) → in RC [#5]", body)
         self.assertIn("released v1.0.0", body)
         self.assertEqual(body, pb.render([pb.inspect(FakeGitHub(), REPO, NOW)], NOW))  # deterministic
+
+    def test_same_name_from_wrong_app_or_old_head_does_not_clear_source_gate(self):
+        gh = FakeGitHub(checks=[check("fitment/source", app=15368),
+                               check("fitment/source", sha="b" * 40)])
+        body = pb.render([pb.inspect(gh, REPO, NOW)], NOW)
+        self.assertIn(HEAD[:12], body)
+        self.assertIn("waiting on Ring 0 `fitment/source`", body)
+        self.assertNotIn("ready to merge", body)
+
+    def test_fitment_review_blocker_and_hosted_wait_are_distinct(self):
+        held = check("fitment", conclusion="failure",
+                     summary="- Open blocker or major fitment issues: #10.", run_id=53)
+        gh = FakeGitHub(checks=[check("fitment/source"), check("fitment"), held])
+        body = pb.render([pb.inspect(gh, REPO, NOW)], NOW)
+        self.assertIn("fitment held: open reviewer findings", body)
+        self.assertIn("runs/53", body)
+        gh.open_pulls = []
+        self.assertIn("fitment held: open reviewer findings", pb.render([pb.inspect(gh, REPO, NOW)], NOW))
+        hosted = FakeGitHub(mergeable="blocked")
+        self.assertIn("inspect hosted checks, reviews", pb.render([pb.inspect(hosted, REPO, NOW)], NOW))
 
     def test_missing_branches_are_reported_not_raised(self):
         status = pb.inspect(FakeGitHub(branches=False), REPO, NOW)
@@ -201,7 +230,8 @@ class PipelineBoardTests(unittest.TestCase):
         promoting = FakeGitHub(open_pulls=[pull(10, "fitment", "dev-daily")], mergeable="blocked")
         body = pb.render([pb.inspect(promoting, REPO, NOW)], NOW)
         self.assertIn("**dlworrell/demo** promotion [#10](https://github.com/dlworrell/demo/pull/10) "
-                      "(dev-daily → fitment): waiting on checks", body)
+                      "(dev-daily → fitment):", body)
+        self.assertIn("Ring 0 gates passed; inspect hosted checks", body)
 
     def test_committed_config_loads(self):
         self.assertIn("dlworrell/AEMS", pb.load_repositories(pb.DEFAULT_CONFIG))
