@@ -85,7 +85,13 @@ class FakeGitHub:
 
     def post(self, path, body):
         self.posts.append((path, body))
-        return {"number": 100 + len(self.posts)}
+        number = 100 + len(self.posts)
+        if path == f"/repos/{REPO}/pulls":
+            head = body["head"]
+            pr = promotion(number, head, body["base"], DAILY if head == "dev-daily" else FIT)
+            self.routes[f"/repos/{REPO}/pulls/{number}"] = pr
+            return pr
+        return {"number": number}
 
     def put(self, path, body):
         self.puts.append((path, body))
@@ -100,6 +106,38 @@ class FakeGitHub:
 
     def raw(self, url):
         return None
+
+
+def promotion(number, head="dev-daily", base="fitment", sha=DAILY, repository=REPO, state="open"):
+    return {"number": number, "state": state, "head": {"ref": head, "sha": sha, "repo": {"full_name": repository}},
+            "base": {"ref": base, "repo": {"full_name": REPO}}}
+
+
+class PromotionGitHub(FakeGitHub):
+    """Model a just-created PR and allow its live subject to change before the verification read."""
+
+    def __init__(self, *, live=None, create_error=None, created_override=None):
+        super().__init__(routes(**{f"/repos/{REPO}/compare/main...fitment": promoted(),
+                                   f"/repos/{REPO}/compare/fitment...dev-daily": {"ahead_by": 1}}))
+        self.live = live or (lambda pr: pr)
+        self.create_error = create_error
+        self.created_override = created_override or {}
+        self.created = []
+
+    def post(self, path, body):
+        if path == f"/repos/{REPO}/pulls":
+            if self.create_error:
+                raise self.create_error
+            super().post(path, body)
+            head, base = body["head"], body["base"]
+            pr = promotion(100 + len(self.created), head, base, DAILY if head == "dev-daily" else FIT)
+            self.created.append(pr)
+            self.routes[f"/repos/{REPO}/pulls/{pr['number']}"] = self.live(pr)
+            owner = REPO.split("/")[0]
+            self.routes[f"/repos/{REPO}/pulls?state=open&head={owner}:{head}&base={base}&per_page=10"] = [pr]
+            self.routes[f"/repos/{REPO}/pulls?state=open&base={base}&per_page=100"] = [pr]
+            return {**pr, **self.created_override}
+        return super().post(path, body)
 
 
 def green(*names):
@@ -609,14 +647,65 @@ class CycleTests(unittest.TestCase):
 
     def test_source_check_on_promotion_pull_requests(self):
         def pr(number, head):
-            return {"number": number, "head": {"ref": head, "sha": str(number) * 40, "repo": {"full_name": REPO}}}
+            return promotion(number, head, "main" if number == 4 else "fitment", str(number) * 40)
         gh = FakeGitHub(routes(**{
             f"/repos/{REPO}/pulls?state=open&base=fitment&per_page=100": [pr(1, "dev-daily"), pr(2, "fix/3-x")],
             f"/repos/{REPO}/pulls?state=open&base=main&per_page=100": [pr(4, "feat/y")],
+            **{f"/repos/{REPO}/pulls/{n}": pr(n, h) for n, h in ((1, "dev-daily"), (2, "fix/3-x"), (4, "feat/y"))},
         }))
         self.make(gh, state={"repos": {REPO: {"reviewed": FIT}}, "posted": {}}).run()
         source = {b["head_sha"][0]: b["conclusion"] for b in self.checks(gh, "fitment/source")}
         self.assertEqual(source, {"1": "success", "2": "failure", "4": "failure"})
+
+    def test_new_promotions_get_source_checks_in_their_creation_cycle(self):
+        gh = PromotionGitHub()
+        state = {"repos": {REPO: {"reviewed": FIT}}, "posted": {}}
+        cycle = self.make(gh, state=state)
+        self.assertEqual(cycle.run(), 0, cycle.errors)
+        self.assertEqual([(b["head_sha"], b["conclusion"]) for b in self.checks(gh, fc.CHECK_SOURCE)],
+                         [(DAILY, "success"), (FIT, "success")])
+        self.assertTrue(all("#10" in b["output"]["summary"] for b in self.checks(gh, fc.CHECK_SOURCE)))
+        self.assertEqual(len(gh.created), 2)
+        second = self.make(gh, state=state)
+        self.assertEqual(second.run(), 0, second.errors)
+        self.assertEqual(len(self.checks(gh, fc.CHECK_SOURCE)), 2)
+        self.assertEqual(len(gh.created), 2)
+
+    def test_changed_head_is_held_then_rechecked_on_the_current_pr_head(self):
+        moved = "a" * 40
+        for head in ("dev-daily", "fitment"):
+            with self.subTest(head=head):
+                def live(pr):
+                    return {**pr, "head": {**pr["head"], "sha": moved}} if pr["head"]["ref"] == head else pr
+                gh = PromotionGitHub(live=live)
+                state = {"repos": {REPO: {"reviewed": FIT}}, "posted": {}}
+                cycle = self.make(gh, state=state)
+                self.assertEqual(cycle.run(), 1)
+                self.assertIn("changed", cycle.errors[0])
+                self.assertFalse(any(b["head_sha"] in (moved, DAILY if head == "dev-daily" else FIT)
+                                     for b in self.checks(gh, fc.CHECK_SOURCE)))
+                second = self.make(gh, state=state)
+                self.assertEqual(second.run(), 0, second.errors)
+                self.assertIn(moved, [b["head_sha"] for b in self.checks(gh, fc.CHECK_SOURCE)])
+
+    def test_creation_failure_or_unverifiable_response_never_posts_source_success(self):
+        for kwargs in ({"create_error": fc.GitHubError(422, "creation rejected")},
+                       {"created_override": {"head": {"ref": "dev-daily"}}},
+                       {"live": lambda pr: {**pr, "state": "closed"}},
+                       {"live": lambda pr: {**pr, "base": {**pr["base"], "ref": "main"}}},
+                       {"live": lambda pr: {**pr, "head": {**pr["head"], "repo": None}}}):
+            with self.subTest(kwargs=kwargs):
+                gh = PromotionGitHub(**kwargs)
+                cycle = self.make(gh)
+                self.assertEqual(cycle.run(), 1)
+                self.assertFalse(self.checks(gh, fc.CHECK_SOURCE))
+
+    def test_dry_run_plans_both_promotions_without_source_writes(self):
+        gh = PromotionGitHub()
+        cycle = self.make(gh, dry_run=True)
+        self.assertEqual(cycle.run(), 0, cycle.errors)
+        self.assertEqual(sum(a == "pull request" for _, a, _ in cycle.summary), 2)
+        self.assertEqual((gh.posts, gh.patches, gh.puts), ([], [], []))
 
     def test_unchanged_checks_are_not_reposted(self):
         state = {"repos": {REPO: {"reviewed": FIT}}, "posted": {}}

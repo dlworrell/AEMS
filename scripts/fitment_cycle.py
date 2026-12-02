@@ -19,7 +19,7 @@ For each repository in ``config/fitment.json`` this:
    open, or while the review could not run; and
 5. opens the promotion pull requests ``dev-daily`` -> ``fitment`` (when
    ``dev-daily`` is ahead and green) and ``fitment`` -> default branch (when the
-   ``fitment`` check passes).
+   ``fitment`` check passes), then validates each new PR in the same cycle.
 
 It runs as the ``catylist-ring-0`` App and never approves, merges, pushes or
 runs repository code. Reviewed heads and posted checks are remembered in
@@ -76,6 +76,7 @@ PASSING_CONCLUSIONS = frozenset({"success", "neutral", "skipped"})
 MAX_REVIEW_ATTEMPTS = 3  # failed model reviews of one fitment head before the cycle stops paying for retries
 
 FINGERPRINT_PATTERN = re.compile(r"<!-- fitment:fp=([0-9a-f]{16}) -->")
+SHA_PATTERN = re.compile(r"[0-9a-f]{40}")
 CLOSING_PATTERN = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)\b", re.IGNORECASE)
 
 
@@ -517,7 +518,7 @@ class Cycle:
         self.close_fixed(repository, default)
         review = self.review(repository, default, heads[FITMENT])
         conclusion = self.post_gate(repository, heads[FITMENT], review)
-        self.promote(repository, default, heads[DAILY], conclusion)
+        self.promote(repository, default, heads, conclusion)
 
     # -- helpers ---------------------------------------------------------
 
@@ -569,13 +570,57 @@ class Cycle:
     def check_sources(self, repository: str, default: str) -> None:
         for base in (FITMENT, default):
             for pr in self.gh.get_all(f"/repos/{repository}/pulls?state=open&base={base}&per_page=100"):
-                outcome = source_outcome(base, pr["head"]["ref"], default)
-                if outcome is None:
-                    continue
-                if pr["head"].get("repo", {}).get("full_name", repository) != repository:
-                    outcome = ("failure", "Promotion pull requests come from this repository's own branches")
-                self.post_check(repository, pr["head"]["sha"], CHECK_SOURCE, outcome[0], outcome[1],
-                                f"Pull request #{pr['number']}: {pr['head']['ref']} → {base}.")
+                self.check_source(repository, default, base, self.pull_number(pr))
+
+    @staticmethod
+    def pull_number(pr: dict[str, Any]) -> int:
+        number = pr.get("number") if isinstance(pr, dict) else None
+        if type(number) is not int or number < 1:
+            raise FitmentError("GitHub did not return a valid promotion PR number")
+        return number
+
+    @staticmethod
+    def source_subject(repository: str, base: str, number: int,
+                       pr: dict[str, Any]) -> tuple[str, str, str] | None:
+        """Return the exact SHA, head ref and source repo, only for the expected open PR."""
+        if not isinstance(pr, dict):
+            return None
+        target = pr.get("base")
+        head = pr.get("head")
+        if not isinstance(target, dict) or not isinstance(head, dict):
+            return None
+        target_repo, head_repo = target.get("repo"), head.get("repo")
+        if not isinstance(target_repo, dict) or not isinstance(head_repo, dict):
+            return None
+        if (pr.get("number") != number or pr.get("state") != "open" or target.get("ref") != base
+                or target_repo.get("full_name") != repository):
+            return None
+        sha, ref, source = head.get("sha"), head.get("ref"), head_repo.get("full_name")
+        if not isinstance(sha, str) or not SHA_PATTERN.fullmatch(sha):
+            return None
+        if not isinstance(ref, str) or not ref or not isinstance(source, str) or not source:
+            return None
+        return sha, ref, source
+
+    def check_source(self, repository: str, default: str, base: str, number: int, *,
+                     expected: tuple[str, str, str] | None = None) -> None:
+        # A list/create response is a snapshot. Re-read the PR immediately
+        # before posting. A later push still needs a check on its own SHA.
+        pull = self.gh.get(f"/repos/{repository}/pulls/{number}") or {}
+        subject = self.source_subject(repository, base, number, pull)
+        if expected is not None and subject != expected:
+            raise FitmentError(f"promotion PR #{number} changed after creation; {CHECK_SOURCE} withheld")
+        if subject is None:
+            self.note(repository, f"check {CHECK_SOURCE}", f"PR #{number}: no verified open subject for {base}")
+            return
+        sha, head, source = subject
+        outcome = source_outcome(base, head, default)
+        if outcome is None:
+            return
+        if source != repository:
+            outcome = ("failure", "Promotion pull requests come from this repository's own branches")
+        self.post_check(repository, sha, CHECK_SOURCE, outcome[0], outcome[1],
+                        f"Pull request #{number}: {head} → {base}.")
 
     def close_fixed(self, repository: str, default: str) -> None:
         open_numbers = {i["number"] for i in self.open_fitment_issues(repository)}
@@ -751,15 +796,17 @@ class Cycle:
         self.post_check(repository, head, CHECK_FITMENT, conclusion, title, summary)
         return conclusion
 
-    def promote(self, repository: str, default: str, daily_head: str, conclusion: str) -> None:
+    def promote(self, repository: str, default: str, heads: dict[str, str], conclusion: str) -> None:
         owner = repository.split("/")[0]
+        daily_head = heads[DAILY]
         daily = self.gh.get(f"/repos/{repository}/compare/{FITMENT}...{DAILY}") or {}
         if daily.get("ahead_by", 0) > 0 and not self.gh.get_all(
                 f"/repos/{repository}/pulls?state=open&head={owner}:{DAILY}&base={FITMENT}&per_page=10"):
             runs = (self.gh.get(f"/repos/{repository}/commits/{daily_head}/check-runs?per_page=100") or {}).get("check_runs", [])
             green, why = ci_outcome(runs)
             if green:
-                self.open_pull_request(repository, DAILY, FITMENT, f"Promote {DAILY} to {FITMENT} ({self.today})",
+                self.open_pull_request(repository, default, DAILY, FITMENT, daily_head,
+                                       f"Promote {DAILY} to {FITMENT} ({self.today})",
                                        f"Promotes {daily['ahead_by']} commits from `{DAILY}` for the fitment cycle.")
             else:
                 self.note(repository, "promotion", f"{DAILY} not promoted: {why}")
@@ -768,19 +815,27 @@ class Cycle:
         release = self.gh.get(f"/repos/{repository}/compare/{default}...{FITMENT}") or {}
         if release.get("ahead_by", 0) > 0 and not self.gh.get_all(
                 f"/repos/{repository}/pulls?state=open&head={owner}:{FITMENT}&base={default}&per_page=10"):
-            self.open_pull_request(repository, FITMENT, default, f"Release candidate from {FITMENT} ({self.today})",
+            self.open_pull_request(repository, default, FITMENT, default, heads[FITMENT],
+                                   f"Release candidate from {FITMENT} ({self.today})",
                                    f"`{FITMENT}` passed the fitment check. After merging, dispatch the release "
                                    "workflow with a version; it parks for the owner's approval before tagging.")
 
-    def open_pull_request(self, repository: str, head: str, base: str, title: str, text: str) -> None:
+    def open_pull_request(self, repository: str, default: str, head: str, base: str,
+                          eligible_sha: str, title: str, text: str) -> None:
         self.note(repository, "pull request", f"{head} → {base}: {title}")
         if self.dry_run:
             return
         owner = repository.split("/")[0]
-        self.gh.post(f"/repos/{repository}/pulls", {
+        pull = self.gh.post(f"/repos/{repository}/pulls", {
             "title": title, "head": head, "base": base, "maintainer_can_modify": False,
             "body": f"{text}\n\nOpened by the AEMS fitment cycle. It never approves or merges; "
-                    f"@{owner} reviews and merges.\n\nADR: {ADR} (daily, fitment and release branches)"})
+                    f"@{owner} reviews and merges.\n\nADR: {ADR} (daily, fitment and release branches)"}) or {}
+        number = self.pull_number(pull)
+        expected = (eligible_sha, head, repository)
+        if self.source_subject(repository, base, number, pull) != expected:
+            raise FitmentError(f"promotion PR #{number} did not return the eligible subject; {CHECK_SOURCE} withheld")
+        self.note(repository, "promotion opened", f"PR #{number}: {head} → {base} at {eligible_sha}")
+        self.check_source(repository, default, base, number, expected=expected)
 
 
 # ---------------------------------------------------------------------------

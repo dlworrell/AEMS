@@ -59,6 +59,7 @@ jobs:
           app-id: '5474337'
           private-key: ${{ secrets.RING0_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
+          permission-checks: read
           permission-contents: read
           permission-pull-requests: read
 

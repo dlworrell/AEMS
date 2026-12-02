@@ -36,7 +36,7 @@ repository in `config/fitment.json` it:
 | Findings | One issue per finding, labelled `fitment`, its severity and its kind, assigned to whoever last changed the file, and never filed twice while open |
 | Follow-ups | A `minor` finding in a file changed by a commit that says `Fixes #N` for a `fitment` issue becomes a comment on #N, not a new issue, and is never posted twice. `blocker` and `major` findings always get their own issue. Follow-ups do not hold the gate |
 | Gate | `fitment` on the `fitment` head fails while another check on it fails, a `blocker` or `major` fitment issue is open, or the review could not run |
-| Promotion | Opens `dev-daily` → `fitment` when `dev-daily` is ahead and its CI is green, and `fitment` → `main` when the gate passes |
+| Promotion | Opens `dev-daily` → `fitment` when `dev-daily` is ahead and its CI is green, and `fitment` → `main` when the gate passes. In the same cycle, Ring 0 checks the new PR’s exact head against the eligible SHA and the live PR before posting `fitment/source` |
 
 ### Repositories it skips
 
@@ -82,6 +82,16 @@ reviewed with everything else.
   each has an active deletion rule **before the first promotion**. After its first clean cycle, require
   `fitment` and `fitment/source` on `main`.
 - **Dry run:** dispatch the workflow with `dry_run` left on.
+- **A promotion is waiting on source:** on the [pipeline board](https://github.com/dlworrell/AEMS/issues/155)
+  open the current candidate SHA and look for `fitment/source` from `catylist-ring-0`.
+  If a source head changed, the old check does not transfer to it. The next
+  eligible scheduled run rechecks the current PR. If the owner needs a manual
+  fallback, dispatch **Fitment Cycle** on the default branch with `repos` set
+  to the affected `owner/repo` only. Leave `dry_run: true` to preview; use
+  `dry_run: false` to post checks and run the normal scoped cycle (it may also
+  file findings or open an eligible promotion). Verify the check on the current
+  PR head. Do not rerun unrelated repositories or use this as approval, a
+  merge, or release dispatch. See the [#191 evidence record](reports/fitment-source-latency-191.md).
 - **Pause:** disable the workflow in the Actions tab.
 - **State:** `fitment/state.json` on AEMS's `ring0/ledger` branch records the
   last reviewed `fitment` head per repository and the checks already posted.
