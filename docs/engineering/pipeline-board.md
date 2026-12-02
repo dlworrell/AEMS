@@ -15,7 +15,11 @@ The board is the open AEMS issue titled **Pipeline board**, labelled `pipeline-b
 
 ## What it shows
 
-- **Needs you.** Promotion and release-candidate pull requests, each marked *ready to merge* or *waiting on checks*. Also listed:
+- **Needs you.** Promotion and release-candidate pull requests, with their current head SHA,
+  exact-SHA Ring 0 check state, fitment review evidence where available, and the
+  next action. A check with the same name from another app is not counted.
+  GitHub's merge state determines whether to route the owner to hosted checks,
+  review requirements, or merging after Ring 0 passes. Also listed:
   - repositories whose `fitment` branch is ahead of the default branch but which have no release candidate open yet;
   - pull requests that target the default branch directly, skipping the flow. Examples are Dependabot security updates and bot-opened pull requests. Route these through `dev-daily`, or close them.
 - **Stages.** One row per repository in `config/fitment.json`, with:
@@ -32,7 +36,7 @@ The board is the open AEMS issue titled **Pipeline board**, labelled `pipeline-b
 
 `.github/workflows/pipeline-board.yml` runs `scripts/pipeline_board.py` at :20 and :50, five minutes after each fitment cycle. It can also be started manually.
 
-- **Reading.** The workflow reads every repository with a catylist-ring-0 App token that has read-only `contents` and `pull-requests` permissions.
+- **Reading.** The workflow reads every repository with a catylist-ring-0 App token that has read-only `checks`, `contents`, and `pull-requests` permissions.
 - **Writing.** It edits only the AEMS board issue, using the workflow's own `issues: write` token.
 - **No noise.** When nothing but the timestamp would change, the issue is not edited.
 
