@@ -29,6 +29,17 @@ The workflow token signs as automation. A human review or `Signed-off-by` traile
 is a separate record; neither can add a cryptographic signature to an old commit.
 No desktop or Working Copy setup is a prerequisite for cloud publication or iOS review.
 
+## Generated-file publishing from workflows
+
+`.github/scripts/publish_signed_pr.py` (with `tests/test_publish_signed_pr.py`)
+is copied unchanged from `dlworrell/atarix` at
+`486a6ed67167bcb8b57b528f760aea6fbc0fff2a`. A scheduled workflow uses it to put
+generated files on a workflow-owned `automation/` branch as one GitHub-signed
+commit, leased on the branch's observed head. With `--pr-opener ring-0` it opens
+nothing; ring-0 opens the pull request (Catylist ADR-0012). AEMS's first user is
+the AES-SEC-003 corpus refresh (`.github/workflows/aes-sec-003-corpus-refresh.yml`).
+Update the copy only from a reviewed atarix commit, and record that commit here.
+
 ## Repair an existing unsigned PR
 
 Preserve the old feature head under an archive ref. Reconstruct the exact
