@@ -31,8 +31,9 @@ inputs:
   mode:
     description: >-
       "report-only" (default) never fails the step; "enforce" fails on any
-      violation or indeterminate outcome. Use enforce only after AES adopts
-      AES-SEC-003 and the owner approves the repository's transition.
+      violation or indeterminate outcome. AES-SEC-003 is adopted (Catylist
+      ADR-0018); use enforce only after the owner approves the repository's
+      transition.
     required: false
     default: "report-only"
   output-directory:

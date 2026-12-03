@@ -16,7 +16,7 @@
     ],
     "blocking_enforcement": false,
     "ratchet_prerequisites": [
-      "AES-SEC-003 adopted by AES",
+      "AES-SEC-003 adopted by AES (done: Catylist ADR-0018)",
       "retained reporting baseline",
       "first-run findings fixed or waived",
       "owner approval of the repository transition",

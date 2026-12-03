@@ -2,7 +2,7 @@
 
 Date: 2026-12-03
 AI-assisted drafting: Claude; no independent review asserted (Catylist ADR-0007 §2.6).
-Status: Proposed
+Status: Accepted (AES-SEC-003 adopted through Catylist ADR-0018, 2026-12-03)
 Decision authority: Donovan Worrell
 Owner: AEMS
 Numbering: AEMS-ADR-001 is reserved for the unpublished `aems` CLI decision
@@ -43,8 +43,9 @@ with it.
    use `.github/actions/aes-sec-003` directly. Callers use `pull_request` and
    push triggers only, with `contents: read` and no secrets.
 4. **Reporting first.** The default mode is `report-only`. Promotion follows
-   the ratchet in `docs/engineering/AES-SEC-003-reporting-plan.md` and needs
-   AES adoption plus the owner's approval for each repository.
+   the ratchet in `docs/engineering/AES-SEC-003-reporting-plan.md`. AES has
+   adopted AES-SEC-003 (Catylist ADR-0018), so promotion needs the owner's
+   approval for each repository.
 5. **Boundary.** Hostile-input tests remain in each repository's scope `ci/`
    (Catylist ADR-0004). AEMS supplies the corpus, not the tests.
 
