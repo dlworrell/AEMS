@@ -63,6 +63,7 @@ jobs:
           path: aems-runtime
 
       - name: Install authoritative toolchain
+        timeout-minutes: 15
         run: |
           sudo apt-get update
           sudo apt-get install --yes \
@@ -147,6 +148,7 @@ jobs:
           path: governed
 
       - name: Install CMake toolchain
+        timeout-minutes: 15
         run: |
           sudo apt-get update
           sudo apt-get install --yes \
@@ -235,6 +237,7 @@ jobs:
           path: governed
 
       - name: Install GNU portability toolchain
+        timeout-minutes: 15
         run: |
           sudo apt-get update
           sudo apt-get install --yes \
@@ -347,6 +350,7 @@ jobs:
           path: governed
 
       - name: Install Clang analysis toolchain
+        timeout-minutes: 15
         run: |
           sudo apt-get update
           sudo apt-get install --yes \
@@ -433,6 +437,7 @@ jobs:
           path: governed
 
       - name: Install Clang sanitizer toolchain
+        timeout-minutes: 15
         run: |
           sudo apt-get update
           sudo apt-get install --yes \
@@ -506,6 +511,7 @@ jobs:
           path: aems-runtime
 
       - name: Install parity toolchain
+        timeout-minutes: 15
         run: |
           sudo apt-get update
           sudo apt-get install --yes \
@@ -685,6 +691,7 @@ jobs:
           path: governed
 
       - name: Install GNU distribution toolchain
+        timeout-minutes: 15
         run: |
           sudo apt-get update
           sudo apt-get install --yes \

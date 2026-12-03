@@ -1,0 +1,95 @@
+name: AES-SEC-003 Distributed Checks
+
+# Reusable AES-SEC-003 reporting for governed repositories. A caller pins this
+# workflow and passes the same AEMS commit as `aems_ref`, for example:
+#
+#   jobs:
+#     aes-sec-003:
+#       uses: dlworrell/AEMS/.github/workflows/aes-sec-003-distributed.yml@<40-hex sha>
+#       with:
+#         aems_ref: <the same 40-hex sha>
+#
+# Call it from `pull_request` and `push` only, never from `pull_request_target`
+# or `workflow_run` (Catylist ADR-0004 rule 4, ADR-0009 decision 9). It needs
+# only `contents: read` and no secrets. Mode stays "report-only" until AES
+# adopts AES-SEC-003 and the owner approves the repository's transition
+# (Catylist ADR-0007 §2.5).
+
+on:
+  workflow_call:
+    inputs:
+      aems_ref:
+        description: Full 40-hex AEMS commit providing the scanners; match the pinned workflow ref.
+        required: true
+        type: string
+      mode:
+        description: report-only or enforce.
+        required: false
+        default: report-only
+        type: string
+      waivers:
+        description: Waiver file relative to the repository root.
+        required: false
+        default: ""
+        type: string
+    outputs:
+      outcome:
+        description: Worst outcome across the checks.
+        value: ${{ jobs.checks.outputs.outcome }}
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: AES-SEC-003 commit scan and workflow lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      outcome: ${{ steps.run.outputs.outcome }}
+    steps:
+      - name: Validate the AEMS reference
+        env:
+          AEMS_REF: ${{ inputs.aems_ref }}
+        run: |
+          if [[ ! "$AEMS_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=AES-SEC-003::aems_ref must be a full 40-hex commit"
+            exit 2
+          fi
+
+      - name: Check out governed repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out pinned AEMS scanners
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dlworrell/AEMS
+          ref: ${{ inputs.aems_ref }}
+          path: .aems-sec-003
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Run AES-SEC-003 checks
+        id: run
+        uses: ./.aems-sec-003/.github/actions/aes-sec-003
+        with:
+          base: ${{ github.event.pull_request.base.sha || github.event.before }}
+          waivers: ${{ inputs.waivers }}
+          mode: ${{ inputs.mode }}
+          output-directory: ${{ runner.temp }}/aes-sec-003
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aes-sec-003-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/aes-sec-003/
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,228 @@
+{
+  "standard": "AES-SEC-003",
+  "standard_repository": "dlworrell/AES",
+  "standard_path": "standards/AES-SEC-003-repository-secret-hygiene-workflow-security-and-hostile-input-verification.md",
+  "mode": "reporting",
+  "baseline_date": "2026-12-03",
+  "owner": "AEMS",
+  "inventory_source": "dlworrell/Catylist inventory/repositories.json@37c8da4",
+  "policy": {
+    "adoption_values": [
+      "pilot",
+      "reporting",
+      "enforcing",
+      "not-adopted",
+      "out-of-scope"
+    ],
+    "blocking_enforcement": false,
+    "ratchet_prerequisites": [
+      "AES-SEC-003 adopted by AES",
+      "retained reporting baseline",
+      "first-run findings fixed or waived",
+      "owner approval of the repository transition",
+      "check name added to the repository ruleset"
+    ],
+    "third_party_policy": "Inventory external references, but do not impose project-owned policy changes."
+  },
+  "repositories": [
+    {
+      "full_name": "dlworrell/Catylist",
+      "ownership": "project-owned",
+      "class": "authority",
+      "adoption": "not-adopted",
+      "rationale": "Governance documents and validation scripts; commit scan and workflow lint apply, hostile-input boundaries not yet assessed.",
+      "first_run": {
+        "date": "2026-12-03",
+        "seclists_commit": "c4a05c45d5d2120bad53a2e9decdb860b0b516d3",
+        "commit_scan": "pass",
+        "workflow_lint": "violation: aes-sec-001-governance.yml calls the AEMS reusable workflow at @main, not a commit SHA; 5 persisted-credentials advisories"
+      }
+    },
+    {
+      "full_name": "dlworrell/AES",
+      "ownership": "project-owned",
+      "class": "authority",
+      "adoption": "not-adopted",
+      "rationale": "Standards documents only; commit scan and workflow lint apply, hostile-input verification is expected not to apply.",
+      "first_run": {
+        "date": "2026-12-03",
+        "seclists_commit": "c4a05c45d5d2120bad53a2e9decdb860b0b516d3",
+        "commit_scan": "pass",
+        "workflow_lint": "violation: aes-sec-001-governance.yml calls the AEMS reusable workflow at @main, not a commit SHA"
+      }
+    },
+    {
+      "full_name": "dlworrell/AEMS",
+      "ownership": "project-owned",
+      "class": "control-plane",
+      "adoption": "not-adopted",
+      "rationale": "Hosts the AES-SEC-003 implementation and reports on itself through aes-sec-003-report.yml; hostile-input boundaries not yet assessed.",
+      "first_run": {
+        "date": "2026-12-03",
+        "seclists_commit": "c4a05c45d5d2120bad53a2e9decdb860b0b516d3",
+        "commit_scan": "pass",
+        "workflow_lint": "pass (17 typed-input-expression, 17 persisted-credentials, 2 pr-secrets advisories)"
+      }
+    },
+    {
+      "full_name": "dlworrell/P0",
+      "ownership": "project-owned",
+      "class": "control-plane",
+      "adoption": "not-adopted",
+      "rationale": "Not yet assessed; adopt through the distributed workflow in reporting mode, then assess hostile-input boundaries."
+    },
+    {
+      "full_name": "dlworrell/repo_templates",
+      "ownership": "project-owned",
+      "class": "control-plane",
+      "adoption": "not-adopted",
+      "rationale": "Not yet assessed; adopt through the distributed workflow in reporting mode, then assess hostile-input boundaries."
+    },
+    {
+      "full_name": "dlworrell/engineering-docs-toolkit",
+      "ownership": "project-owned",
+      "class": "shared-service",
+      "adoption": "not-adopted",
+      "rationale": "Not yet assessed; adopt through the distributed workflow in reporting mode, then assess hostile-input boundaries."
+    },
+    {
+      "full_name": "dlworrell/EWT",
+      "ownership": "project-owned",
+      "class": "shared-service",
+      "adoption": "not-adopted",
+      "rationale": "Not yet assessed; adopt through the distributed workflow in reporting mode, then assess hostile-input boundaries."
+    },
+    {
+      "full_name": "dlworrell/evo",
+      "ownership": "project-owned",
+      "class": "governed-product",
+      "adoption": "not-adopted",
+      "rationale": "Not yet assessed; adopt through the distributed workflow in reporting mode, then assess hostile-input boundaries."
+    },
+    {
+      "full_name": "dlworrell/atarix",
+      "ownership": "project-owned",
+      "class": "governed-product",
+      "adoption": "not-adopted",
+      "rationale": "Not yet assessed; adopt through the distributed workflow in reporting mode, then assess hostile-input boundaries."
+    },
+    {
+      "full_name": "dlworrell/herkules-1934-english",
+      "ownership": "project-owned",
+      "class": "governed-product",
+      "adoption": "not-adopted",
+      "rationale": "Not yet assessed; adopt through the distributed workflow in reporting mode, then assess hostile-input boundaries."
+    },
+    {
+      "full_name": "dlworrell/JAG",
+      "ownership": "project-owned",
+      "class": "governed-product",
+      "adoption": "not-adopted",
+      "rationale": "Not yet assessed; adopt through the distributed workflow in reporting mode, then assess hostile-input boundaries."
+    },
+    {
+      "full_name": "dlworrell/MayaUSD2017Bridge",
+      "ownership": "project-owned",
+      "class": "governed-product",
+      "adoption": "not-adopted",
+      "rationale": "Not yet assessed; adopt through the distributed workflow in reporting mode, then assess hostile-input boundaries."
+    },
+    {
+      "full_name": "dlworrell/code-noodling",
+      "ownership": "project-owned",
+      "class": "experimental",
+      "adoption": "pilot",
+      "rationale": "Report-only pilot (code-noodling ADR-0001, PR #322) with repository-specific hostile-input fuzzing of election-analysis, crypto_pipeline and dice_cpu. First run found defects SL-1 to SL-6, all fixed in the pilot change.",
+      "first_run": {
+        "date": "2026-12-03",
+        "seclists_commit": "c4a05c45d5d2120bad53a2e9decdb860b0b516d3",
+        "commit_scan": "pass",
+        "workflow_lint": "pass (8 persisted-credentials advisories)"
+      }
+    },
+    {
+      "full_name": "dlworrell/Just-a-Geek-LLC",
+      "ownership": "organizational",
+      "class": "organizational",
+      "adoption": "not-adopted",
+      "rationale": "Not yet assessed; adopt through the distributed workflow in reporting mode, then assess hostile-input boundaries."
+    },
+    {
+      "full_name": "dlworrell/65x02",
+      "ownership": "external-reference",
+      "class": "external-reference",
+      "adoption": "out-of-scope",
+      "rationale": "External reference repository excluded from project-owned policy (Catylist inventory)."
+    },
+    {
+      "full_name": "dlworrell/CLK",
+      "ownership": "external-reference",
+      "class": "external-reference",
+      "adoption": "out-of-scope",
+      "rationale": "External reference repository excluded from project-owned policy (Catylist inventory)."
+    },
+    {
+      "full_name": "dlworrell/ulx3s",
+      "ownership": "external-reference",
+      "class": "external-reference",
+      "adoption": "out-of-scope",
+      "rationale": "External reference repository excluded from project-owned policy (Catylist inventory)."
+    },
+    {
+      "full_name": "dlworrell/cglm",
+      "ownership": "external-reference",
+      "class": "external-reference",
+      "adoption": "out-of-scope",
+      "rationale": "External reference repository excluded from project-owned policy (Catylist inventory)."
+    },
+    {
+      "full_name": "dlworrell/Vega816",
+      "ownership": "external-reference",
+      "class": "external-reference",
+      "adoption": "out-of-scope",
+      "rationale": "External reference repository excluded from project-owned policy (Catylist inventory)."
+    },
+    {
+      "full_name": "dlworrell/BB816-MATX-PCIE",
+      "ownership": "external-reference",
+      "class": "external-reference",
+      "adoption": "out-of-scope",
+      "rationale": "External reference repository excluded from project-owned policy (Catylist inventory)."
+    },
+    {
+      "full_name": "dlworrell/openCUDA",
+      "ownership": "project-owned",
+      "class": "experimental",
+      "adoption": "not-adopted",
+      "rationale": "Not yet assessed; adopt through the distributed workflow in reporting mode, then assess hostile-input boundaries."
+    },
+    {
+      "full_name": "dlworrell/Rocket_demo",
+      "ownership": "project-owned",
+      "class": "experimental",
+      "adoption": "not-adopted",
+      "rationale": "Not yet assessed; adopt through the distributed workflow in reporting mode, then assess hostile-input boundaries."
+    },
+    {
+      "full_name": "dlworrell/audiblebooks",
+      "ownership": "project-owned",
+      "class": "experimental",
+      "adoption": "not-adopted",
+      "rationale": "Not yet assessed; adopt through the distributed workflow in reporting mode, then assess hostile-input boundaries."
+    },
+    {
+      "full_name": "dlworrell/rea",
+      "ownership": "external-reference",
+      "class": "external-reference",
+      "adoption": "out-of-scope",
+      "rationale": "External reference repository excluded from project-owned policy (Catylist inventory)."
+    },
+    {
+      "full_name": "dlworrell/pythonista-tools-installer",
+      "ownership": "external-reference",
+      "class": "external-reference",
+      "adoption": "out-of-scope",
+      "rationale": "External reference repository excluded from project-owned policy (Catylist inventory)."
+    }
+  ]
+}

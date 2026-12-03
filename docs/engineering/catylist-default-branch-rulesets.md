@@ -1,6 +1,6 @@
 # Catylist Default-Branch Rulesets
 
-Status: Draft implementation; not yet authorized for apply runs
+Status: Adopted implementation; not yet authorized for apply runs
 Owner: AEMS
 Issue: dlworrell/Catylist#22
 Upstream decision: `dlworrell/Catylist/docs/adr/ADR-0006-default-branch-protection-and-signed-commits.md`

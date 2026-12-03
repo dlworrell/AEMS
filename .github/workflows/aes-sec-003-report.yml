@@ -1,0 +1,51 @@
+name: AES-SEC-003 Reporting
+
+# Proves the AES-SEC-003 detectors on synthetic fixtures and reports AEMS's own
+# commit scan and workflow lint. Report-only (Catylist ADR-0007 §2.5).
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - dev-daily
+      - fitment
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reporting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out AEMS
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Prove synthetic detectors
+        run: python3 -m unittest discover -s tests -p 'test_aes_sec_003.py' -v
+
+      - name: Report AEMS commit scan and workflow lint
+        uses: ./.github/actions/aes-sec-003
+        with:
+          base: ${{ github.event.pull_request.base.sha || github.event.before }}
+          mode: report-only
+          output-directory: ${{ runner.temp }}/aes-sec-003
+
+      - name: Upload reporting evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aes-sec-003-reporting-${{ github.run_id }}
+          path: ${{ runner.temp }}/aes-sec-003/
+          if-no-files-found: error
+          retention-days: 30
