@@ -295,6 +295,7 @@
     "dlworrell/evo:fitment/source:cdeeac3c588bcc1c4d1c7e2eb9b172e001041e67": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:75437e44fa73",
     "dlworrell/evo:fitment/source:d6d1b795ef658fc40394f4e0e7ec627b70ec45c9": "success:fitment \u2192 main is the ADR-0013 promotion path:1700b4dea200",
     "dlworrell/evo:fitment/source:e0c0fe9afba72ff68f14dd9b6629cc7d015ccf67": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:dabeda907d91",
+    "dlworrell/evo:fitment/source:e81d9ec1b5bf6e3fbc612377d47d8bf0604559f1": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:10926f5b41e1",
     "dlworrell/evo:fitment/source:f5a875225c994e929cc01c939d0aa3135dd26443": "success:fitment \u2192 main is the ADR-0013 promotion path:1700b4dea200",
     "dlworrell/evo:fitment:0551c6b18bdeababbfb15f55262ca1b059ebe909": "failure:Not ready for release:d23f9d5755a6",
     "dlworrell/evo:fitment:0977291deb79ae5c7d4b8bfff76e551cbd22491e": "failure:Not ready for release:17084cb7372b",
