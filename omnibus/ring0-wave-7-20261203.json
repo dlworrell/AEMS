@@ -1,0 +1,53 @@
+{
+  "approval": {
+    "base": "dev-daily",
+    "merge_commit": "a9dc58f377c6018f136dfd8ac55b1939e41369c9",
+    "merged_by": "dlworrell",
+    "pull_request": 211,
+    "url": "https://github.com/dlworrell/AEMS/pull/211"
+  },
+  "entries": {
+    "dlworrell/AES#34": {
+      "approved_head": "f362614e2305626114a49565021a5f0ebd863dc8",
+      "at": "2026-12-03T23:44:46Z",
+      "detail": "promotion opened by catylist-ring-0 (Catylist ADR-0017); all 3 checks passed",
+      "merge_commit": "e0b11b831d552cfd508960e53f41dd2193362c46",
+      "status": "merged"
+    },
+    "dlworrell/atarix#161": {
+      "approved_head": "6027d8f24eef4844ad6527dda64b4b7f70337c91",
+      "at": "2026-12-03T23:44:46Z",
+      "detail": "promotion opened by catylist-ring-0 (Catylist ADR-0017); all 16 checks passed",
+      "merge_commit": "a5f7b0cb266b20695ece6ad7010b786762e87479",
+      "status": "merged"
+    },
+    "dlworrell/code-noodling#330": {
+      "approved_head": "8223de8dbca7eabec03f444c25fd86031b051ff5",
+      "at": "2026-12-03T23:44:46Z",
+      "detail": "release candidate opened by catylist-ring-0 (Catylist ADR-0017); all 46 checks passed",
+      "merge_commit": "d2890e775ef0c2af68fa6092f2be275d20d1c61b",
+      "status": "merged"
+    },
+    "dlworrell/evo#235": {
+      "approved_head": "4831868fe7cc9dfe55ce4f078f7157d2ee192a10",
+      "at": "2026-12-03T23:44:46Z",
+      "detail": "promotion opened by catylist-ring-0 (Catylist ADR-0017); all 42 checks passed",
+      "merge_commit": "062fab15514906b8b055f853121c84ce9d254bfe",
+      "status": "merged"
+    }
+  },
+  "id": "ring0-wave-7-20261203",
+  "runs": [
+    {
+      "at": "2026-12-03T23:44:46Z",
+      "dry_run": false,
+      "statuses": [
+        "merged",
+        "merged",
+        "merged",
+        "merged"
+      ]
+    }
+  ],
+  "schema": "aems.omnibus-result.v1"
+}
