@@ -1,0 +1,77 @@
+{
+  "schema": "aems.omnibus-manifest.v1",
+  "id": "ring0-wave-6-20261203",
+  "summary": "Release candidates first, then promotions, then automation, so no merge moves a later entry's approved head: code-noodling, Catylist, P0, repo_templates, EDT and EWT to main; code-noodling, atarix and evo dev-daily to fitment; atarix census automation. Merging publishes no release",
+  "entries": [
+    {
+      "repository": "dlworrell/code-noodling",
+      "pull_request": 319,
+      "base": "main",
+      "head_sha": "d3733e5d73aa164e24ef34e6535f3271d25528db",
+      "title": "Release candidate from fitment (2026-12-02)"
+    },
+    {
+      "repository": "dlworrell/Catylist",
+      "pull_request": 80,
+      "base": "main",
+      "head_sha": "68adfcab8e40021f0171350690d348601fac16e9",
+      "title": "Release candidate from fitment (2026-12-03)"
+    },
+    {
+      "repository": "dlworrell/P0",
+      "pull_request": 28,
+      "base": "main",
+      "head_sha": "233128edbf66e10f6e5ae1a0df46de4903c95457",
+      "title": "Release candidate from fitment (2026-12-03)"
+    },
+    {
+      "repository": "dlworrell/repo_templates",
+      "pull_request": 32,
+      "base": "main",
+      "head_sha": "1e95dc23f18897c61af18bb8c874055d6de43342",
+      "title": "Release candidate from fitment (2026-12-03)"
+    },
+    {
+      "repository": "dlworrell/engineering-docs-toolkit",
+      "pull_request": 23,
+      "base": "main",
+      "head_sha": "0d6ce51deebcdf86bf278a65a40785c13d8d7458",
+      "title": "Release candidate from fitment (2026-12-03)"
+    },
+    {
+      "repository": "dlworrell/EWT",
+      "pull_request": 20,
+      "base": "main",
+      "head_sha": "99ec71c859977de11eca469bee2b0705c3863d8a",
+      "title": "Release candidate from fitment (2026-12-03)"
+    },
+    {
+      "repository": "dlworrell/code-noodling",
+      "pull_request": 321,
+      "base": "fitment",
+      "head_sha": "5058a5b0dfbaa99beafc2e64c3acffb7ac457cbc",
+      "title": "Promote dev-daily to fitment (2026-12-03)"
+    },
+    {
+      "repository": "dlworrell/atarix",
+      "pull_request": 160,
+      "base": "fitment",
+      "head_sha": "235dd4d706b80ee947eb2f3a8642e25229a8cdea",
+      "title": "Promote dev-daily to fitment (2026-12-03)"
+    },
+    {
+      "repository": "dlworrell/atarix",
+      "pull_request": 159,
+      "base": "dev-daily",
+      "head_sha": "e83eed9d31329922794ce357575a98cf581c33b9",
+      "title": "audit(atarix): update document authority census"
+    },
+    {
+      "repository": "dlworrell/evo",
+      "pull_request": 233,
+      "base": "fitment",
+      "head_sha": "6d41f290b7ea9e1c5e8cd7966faca521b6f5405d",
+      "title": "Promote dev-daily to fitment (2026-12-03)"
+    }
+  ]
+}
