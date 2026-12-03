@@ -258,7 +258,7 @@ conformance as proof of closure.
 - [AES-SEC-002 reporting plan](docs/engineering/AES-SEC-002-reporting-plan.md)
   — reporting only
 - [AES-SEC-003 reporting plan](docs/engineering/AES-SEC-003-reporting-plan.md)
-  — reporting only ([AEMS-ADR-003](docs/adr/AEMS-ADR-003-seclists-reference-corpus.md), Proposed)
+  — reporting only ([AEMS-ADR-003](docs/adr/AEMS-ADR-003-seclists-reference-corpus.md), Accepted)
 - [AES CodeQL implementation](docs/engineering/AES-CodeQL.md)
   — proposed source-pinned query packs, synthetic tests, and reporting-only evidence
 - [AES-BLD-001 enforcement plan](docs/engineering/AES-BLD-001-enforcement-plan.md)
