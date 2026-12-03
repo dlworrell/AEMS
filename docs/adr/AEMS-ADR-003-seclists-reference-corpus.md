@@ -33,6 +33,15 @@ with it.
    digest mismatch, branch reference or foreign host. Nothing is vendored.
    Changing the commit or a list is a dependency change made in a reviewed pull
    request that refreshes every digest.
+   *Amendment (2026-12-03):* pin refreshes arrive as automated pull requests.
+   A weekly job rewrites the commit and digests and publishes a signed commit;
+   ring-0 opens the pull request into `dev-daily` and the owner merges it
+   (Catylist ADR-0012, ADR-0013 and ADR-0016). It never adds a list on its own;
+   new lists in the listed directories are suggestions for review. A daily
+   unpinned canary runs the checks against SecLists' latest commit,
+   report-only. It is never evidence, because an unpinned commit is not
+   reproducible; only the pinned run is. See
+   `docs/engineering/AES-SEC-003-reporting-plan.md`.
 2. **Shared detectors.** The commit scan and the workflow lint become AEMS
    scripts that take a governed repository's checkout as an argument. The
    workflow lint reads workflows with a small parser for the subset of YAML

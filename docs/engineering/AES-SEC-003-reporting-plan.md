@@ -31,6 +31,9 @@ that repository knows its trust boundaries.
 | Reusable workflow | `.github/workflows/aes-sec-003-distributed.yml` | What a governed repository calls, pinned to an AEMS commit |
 | Self-report | `.github/workflows/aes-sec-003-report.yml` | Runs the synthetic detector tests and AEMS's own checks |
 | Inventory | `config/aes-sec-003-repositories.json` | The adoption state of each Catylist-inventoried repository, with first-run results |
+| Pin refresh and canary | `scripts/aes_sec_003_corpus_refresh.py` | `refresh` proposes a new pin; `canary` previews the latest SecLists commit (unpinned, not evidence); `canary-issue` keeps the canary issue current |
+| Refresh workflow | `.github/workflows/aes-sec-003-corpus-refresh.yml` | Daily canary job and weekly refresh job (see below) |
+| Signed publisher | `.github/scripts/publish_signed_pr.py` | Publishes the refresh as one GitHub-signed commit on `automation/aes-sec-003-corpus-refresh`; copied unchanged from `dlworrell/atarix` at `486a6ed67167` |
 
 All scanners use only the Python standard library. GitHub workflows are read by
 a small parser for the YAML subset they use. Anchors, aliases, tags and any
@@ -113,6 +116,107 @@ Its results matched PyYAML on 43 of them; the remaining file differs only in
 the whitespace of a folded scalar that no rule reads. On code-noodling, the
 findings are identical to the pilot's PyYAML-based lint.
 
+## Keeping the pin current
+
+A pin change is a dependency change (AEMS-ADR-003), so it always arrives as a
+reviewed pull request. Two mechanisms run in
+`.github/workflows/aes-sec-003-corpus-refresh.yml`. Neither one fetches
+unpinned SecLists data for an evidence run.
+
+### Pin refresh (weekly, or on dispatch with `refresh`)
+
+`scripts/aes_sec_003_corpus_refresh.py refresh --write`:
+
+1. resolves SecLists' latest default-branch commit with `git ls-remote` and
+   fetches the old and new trees only (`--depth=1 --filter=blob:none`; no
+   GitHub API, no blobs);
+2. downloads every listed file at the new commit from
+   `raw.githubusercontent.com`, checks the bytes against the Git blob id in the
+   new tree, and computes the SHA-256;
+3. reports each list as `unchanged`, `changed` (lines added and removed,
+   compared as a multiset because wordlists are sets) or `deleted or moved
+   upstream`, with the new path when the same blob or file name exists
+   elsewhere;
+4. lists **new candidate lists**: files added or modified since the pin in the
+   same directories as the listed files. They are suggestions only; choosing a
+   list is a review decision and the script never adds one;
+5. runs the corpus-dependent checks against both corpora: the corpus digest
+   check, the tracked-tree commit scan of the AEMS checkout, a readability check
+   of every `hostile-input` list, and `tests.test_aes_sec_003` (run with
+   `AES_SEC_003_CORPUS` and `AES_SEC_003_MANIFEST` pointing at each corpus). It
+   records pass, violation or indeterminate for each, plus findings only one
+   corpus produces; and
+6. rewrites only `source.commit`, `source.committed` and each `sha256` in the
+   manifest, leaving every other byte as it was. The result is parsed back and
+   compared with the expected data before it is written.
+
+| Status | Exit | What the workflow does |
+|---|---|---|
+| `unchanged` | 0 | Nothing: SecLists' default branch is at the pin |
+| `no-relevant-change` | 0 | Nothing: only unlisted files changed and every listed digest is the same |
+| `changed` | 0 | Re-verifies the rewritten manifest (`fetch`, unit tests), then publishes |
+| `blocked` | 1 | Publishes the report only (the manifest is not rewritten) and fails the job: a listed file was deleted or moved upstream |
+| `indeterminate` | 2 | Fails the job; nothing is published |
+
+Publishing uses the signed publisher with `--pr-opener ring-0`: the workflow's
+`GITHUB_TOKEN` (`contents: write` only) creates one GitHub-signed commit on
+`automation/aes-sec-003-corpus-refresh`, based on `dev-daily`. ring-0 opens the
+pull request into `dev-daily` (Catylist ADR-0012 and ADR-0013) because the
+branch is listed under `automation_publishing` in `config/ring0.json`; its
+`body_path` makes ring-0 append the generated report
+(`docs/engineering/reports/aes-sec-003-corpus-refresh.md`) to the pull request
+body and keep it current when a later run republishes the branch. The report
+holds the old and new commit, the per-file summary, the candidate lists, the
+check comparison, the canary run that tested the same commit, and the governing
+decisions. ring-0 never merges it; the owner merges it directly or through an
+omnibus (Catylist ADR-0016 and ADR-0017's automation class).
+
+### Unpinned canary (daily, report-only): not evidence
+
+`scripts/aes_sec_003_corpus_refresh.py canary` runs the same assessment and
+checks against SecLists' latest commit and never writes the manifest. It always
+exits 0, never runs on pull requests, and is never a required check. Its job
+summary and uploaded artifact (`aes-sec-003-unpinned-canary-not-evidence-*`)
+record the latest commit, each file's digest and status against the pin, and
+the findings the latest corpus adds or clears. Downloads are still checked
+against the Git tree and their SHA-256 is recorded, so the report names exactly
+which bytes were tested.
+
+**The canary is not evidence.** AES-SEC-003 evidence must be reproducible, and
+an unpinned default-branch commit can move or be rewritten. Only the pinned run
+is evidence; the canary is an early warning that lets reviewers see a bump's
+effect before the pin moves.
+
+When the latest corpus adds a violation the pinned corpus does not, the canary
+opens one issue labelled `aes-sec-003-canary` (or updates it), with the
+redacted findings; matched values are never printed. It comments and closes the
+issue when the findings clear. An issue, not a pull request annotation, was
+chosen because it needs only `issues: write` in the canary job, exists whether
+or not a refresh pull request is open, and matches how AEMS automation already
+reports findings (ring-0 and the fitment cycle file issues). The weekly refresh
+reuses the commit the canary resolved in the same run and cites that run.
+
+### Reusing the refresh downstream
+
+The script reads AEMS's JSON manifest and the TOML layout of code-noodling's
+`scripts/ci/seclists.toml` (same keys), and rewrites either without
+reformatting. A repository with its own pin can run it from an AEMS checkout
+pinned to a commit:
+
+```sh
+python3 aems/scripts/aes_sec_003_corpus_refresh.py refresh --write \
+  --manifest scripts/ci/seclists.toml --scan-root . \
+  --test-command "<the repository's hostile-input test command>" \
+  --report build/seclists-refresh.md --json build/seclists-refresh.json
+```
+
+It then publishes the manifest and report with its own signed publisher and an
+`automation_publishing` entry in `config/ring0.json`. Follow-up work, not done
+here: a reusable `workflow_call` version of the refresh job, and canary test
+runs for repositories whose tests read their own manifest (`AES_SEC_003_MANIFEST`
+applies only to tests that use `scripts/aes_sec_003_corpus.py`; after `--write`
+the candidate pin is on disk, so refresh test runs are already correct).
+
 ## Ratchet
 
 Blocking requires, in order:
@@ -133,4 +237,8 @@ Blocking requires, in order:
 - The workflow lint reads `.github/workflows/` only, not composite actions
   inside the repository.
 - The corpus depends on `raw.githubusercontent.com`. When it is unreachable the
-  result is `indeterminate`.
+  result is `indeterminate`. The refresh and canary also need `git` access to
+  `github.com`.
+- The scheduled refresh and canary start only once the workflow reaches the
+  default branch, and the ring-0 `body_path` support takes effect when the
+  sweep's executor is released to `main`.
