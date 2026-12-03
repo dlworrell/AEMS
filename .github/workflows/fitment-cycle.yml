@@ -120,8 +120,13 @@ jobs:
           RING0_APP_TOKEN: ${{ steps.app.outputs.token }}
           LEDGER_TOKEN: ${{ github.token }}
           GATE_FINGERPRINT: ${{ steps.gate.outputs.fingerprint }}
+          INPUT_REPOS: ${{ inputs.repos }}
         run: |
           set -euo pipefail
+          if [ -n "${INPUT_REPOS:-}" ]; then
+            echo "Scoped cycle: leaving the global change-gate fingerprint unchanged."
+            exit 0
+          fi
           # Record what the gate saw before the run, so changes made during the run trigger the
           # next tick (docs/engineering/ring0-gate.md). Recompute only if the gate failed open.
           if [ -n "${GATE_FINGERPRINT:-}" ]; then

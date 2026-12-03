@@ -3,6 +3,10 @@ import datetime as dt
 import importlib.util
 import io
 import json
+import os
+import shutil
+import subprocess
+import textwrap
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 import sys
@@ -153,6 +157,30 @@ class Ring0GateTests(unittest.TestCase):
                 gate.main(["check", "--name", "fitment-cycle", "--config", str(config)],
                           reader=gh, ledger=gh, now=NOW + dt.timedelta(minutes=30))
             self.assertIn("run=true", out.getvalue())  # so the next tick runs and posts its checks
+
+    @unittest.skipUnless(shutil.which("bash"), "Fitment Cycle uses Bash")
+    def test_only_unscoped_fitment_cycle_records_global_fingerprint(self):
+        workflow = (ROOT / ".github/workflows/fitment-cycle.yml").read_text(encoding="utf-8")
+        step = workflow.split("- name: Record the successful cycle for the change gate", 1)[1]
+        step = step.split("\n      - name:", 1)[0]
+        settings, script = step.split("run: |", 1)
+        # Exercise the real recording step with a stub, not a GitHub write.
+        stub = 'python3() { printf "record: %s\\n" "$*"; }\n'
+        for repos in ("", "dlworrell/demo", "dlworrell/demo,dlworrell/second"):
+            for fingerprint in ("a" * 64, ""):
+                with self.subTest(repos=repos, fingerprint=bool(fingerprint)):
+                    result = subprocess.run(
+                        ["bash", "-c", stub + textwrap.dedent(script.strip("\n"))],
+                        env={**os.environ, "INPUT_REPOS": repos, "GATE_FINGERPRINT": fingerprint},
+                        check=True, text=True, capture_output=True,
+                    )
+                    if repos:
+                        self.assertNotIn("record:", result.stdout)
+                    else:
+                        flag = f"--fingerprint {fingerprint}" if fingerprint else "--config config/fitment.json"
+                        self.assertEqual(result.stdout,
+                                         f"record: scripts/ring0_gate.py record --name fitment-cycle {flag}\n")
+        self.assertIn("INPUT_REPOS: ${{ inputs.repos }}", settings)
 
     def test_github_errors_other_than_404_exit_2_so_the_workflow_fails_open(self):
         # Fixes #149: snapshot re-raises a non-404 error; the workflow then runs the cycle.
