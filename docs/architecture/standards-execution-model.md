@@ -1,6 +1,6 @@
 # AEMS Standards Execution Model
 
-Status: Draft
+Status: Adopted
 Owner: AEMS
 Upstream authority: Catylist and AES
 
