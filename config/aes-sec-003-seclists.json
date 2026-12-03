@@ -1,0 +1,133 @@
+{
+  "standard": "AES-SEC-003",
+  "purpose": "Pinned SecLists reference corpus for AES-SEC-003 commit and hostile-input checks. Never vendored: scripts/aes_sec_003_corpus.py downloads only these files at this commit and refuses any digest mismatch. Changing the commit or a list is a dependency change (docs/adr/AEMS-ADR-003-seclists-reference-corpus.md).",
+  "source": {
+    "repository": "danielmiessler/SecLists",
+    "commit": "c4a05c45d5d2120bad53a2e9decdb860b0b516d3",
+    "committed": "2026-12-02T11:14:31Z",
+    "license": "MIT",
+    "raw_base": "https://raw.githubusercontent.com/danielmiessler/SecLists"
+  },
+  "lists": [
+    {
+      "use": "secret-keywords",
+      "path": "Discovery/Variables/secret-keywords.txt",
+      "sha256": "d1932622ea70a456277b9b7a75749d5fccc0712ebc3b15c7f7791fcb21eb0bc8",
+      "checks": [
+        "commit-scan"
+      ]
+    },
+    {
+      "use": "common-passwords",
+      "path": "Passwords/Common-Credentials/10k-most-common.txt",
+      "sha256": "68782d6a4a19a4768d5f15dd66bd534e7a33055cc755411e33f16d18c50fdcce",
+      "checks": [
+        "commit-scan"
+      ]
+    },
+    {
+      "use": "unix-dotfiles",
+      "path": "Discovery/Web-Content/UnixDotfiles.fuzz.txt",
+      "sha256": "4d59aec85816bdfff978b42c57017f059d0cf7f57273e1ac402a699905289382",
+      "checks": [
+        "commit-scan"
+      ]
+    },
+    {
+      "use": "versioning-metafiles",
+      "path": "Discovery/Web-Content/versioning_metafiles.txt",
+      "sha256": "d6316559163e1fd10833d545f131935a38359d930b4086c16a96982db90755ae",
+      "checks": [
+        "commit-scan"
+      ]
+    },
+    {
+      "use": "db-backups",
+      "path": "Discovery/Web-Content/Common-DB-Backups.txt",
+      "sha256": "73b188a88f7515874bfadb25c2d20afc6328f0a38b073d7258498aaca598b778",
+      "checks": [
+        "commit-scan"
+      ]
+    },
+    {
+      "use": "naughty-strings",
+      "path": "Fuzzing/big-list-of-naughty-strings.txt",
+      "sha256": "9bc3cee68d957ce65fef9d6803ab9c9c0c61c08248cfb45a25feb288c4658bb5",
+      "checks": [
+        "hostile-input"
+      ]
+    },
+    {
+      "use": "xss-polyglots",
+      "path": "Fuzzing/XSS/Polyglots/XSS-Polyglots.txt",
+      "sha256": "6c834cacfcbf17699d91d383a3af500116237d17df83b4c3498caaec5832eafb",
+      "checks": [
+        "hostile-input"
+      ]
+    },
+    {
+      "use": "xss",
+      "path": "Fuzzing/XSS/robot-friendly/XSS-Jhaddix.txt",
+      "sha256": "1b7ec661af015daa7d8d67d3c9032099275e346b503ec8686f8b7df4dca3ca69",
+      "checks": [
+        "hostile-input"
+      ]
+    },
+    {
+      "use": "lfi",
+      "path": "Fuzzing/LFI/LFI-Jhaddix.txt",
+      "sha256": "2fe4a8e45cb25ced4cd21344744c7821acdf050ce07bf3299d7ef3529cacf1a3",
+      "checks": [
+        "hostile-input"
+      ]
+    },
+    {
+      "use": "command-injection",
+      "path": "Fuzzing/command-injection-commix.txt",
+      "sha256": "e8a3d8e9251ecea011d58994856fb7aae8c9ef9c074d97b3868afbe1240769af",
+      "checks": [
+        "hostile-input"
+      ]
+    },
+    {
+      "use": "format-strings",
+      "path": "Fuzzing/FormatString-Jhaddix.txt",
+      "sha256": "c8586e9dd6552afcd859fe8d59c92bb5dcef027b4a17a4d412073ac0db9c13bb",
+      "checks": [
+        "hostile-input"
+      ]
+    },
+    {
+      "use": "metacharacters",
+      "path": "Fuzzing/Metacharacters.fuzzdb.txt",
+      "sha256": "ee2241c0f31f3de75bf23c3233190c71f88b03c7129085dc49c8ae3e0b06c401",
+      "checks": [
+        "hostile-input"
+      ]
+    },
+    {
+      "use": "xxe",
+      "path": "Fuzzing/XXE-Fuzzing.txt",
+      "sha256": "0542e81dea83030b07a10d54583ee73dc089b7981642743a8d65f3c1cd871796",
+      "checks": [
+        "hostile-input"
+      ]
+    },
+    {
+      "use": "url-schemes",
+      "path": "Fuzzing/curl-protocols.txt",
+      "sha256": "a0230d4e64b45a1175e0af3f973b6fc5182c4c88e0c0fc20843675d5a07e6383",
+      "checks": [
+        "hostile-input"
+      ]
+    },
+    {
+      "use": "numeric-edge",
+      "path": "Fuzzing/numeric-fields-only.txt",
+      "sha256": "08c162fc477db7897a26d3506e211c1b7b6560cb956d485c3275282030e91b82",
+      "checks": [
+        "hostile-input"
+      ]
+    }
+  ]
+}

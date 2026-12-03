@@ -1,0 +1,410 @@
+"""AES-SEC-003 corpus, commit-scan and workflow-lint detectors.
+
+Every test is offline: a synthetic corpus with matching digests stands in for
+SecLists. Credential-shaped strings are assembled at run time from fragments,
+so this file never contains a complete token for any scanner to find.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+import aes_sec_003_commit_scan as scan  # noqa: E402
+import aes_sec_003_corpus as corpus  # noqa: E402
+import aes_sec_003_workflow_lint as lint  # noqa: E402
+
+
+ROOT = Path(__file__).resolve().parents[1]
+AWS = "AKIA" + "IOSFODNN7" + "EXAMPLE"  # AWS's documented example key id
+GITHUB = "gh" + "p_" + "A1b2C3d4E5f6G7h8I9j0" * 2
+KEY_HEADER = "-----BEGIN " + "OPENSSH PRIVATE KEY" + "-----"
+HIGH_ENTROPY = "q8Zr" + "T2vLx9" + "Pw4mKd7Ns1Yb"
+WEAK = "let" + "me" + "in"
+SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1"
+
+# Joined at run time so the commit scan does not read these as credentials.
+FAKE_LISTS = {use: "\n".join(lines) + "\n" for use, lines in {
+    "secret-keywords": ["api_key", "api_token", "client_secret", "password", "secret", "key", "email"],
+    "common-passwords": ["123456", "password", "qwerty", WEAK, "change" + "me", "hun" + "ter2"],
+    "unix-dotfiles": [".bash_history", ".htpasswd", ".ssh/authorized_keys", ".cobalt/alert/service.cgi?service=<x>"],
+    "versioning-metafiles": ["HEAD", "README.md", ".git/config", ".svn/entries", "CVS/Root"],
+    "db-backups": ["## comment", "dump.sql", "backup.sql.gz"],
+}.items()}
+
+
+def fake_corpus(directory: Path) -> corpus.Manifest:
+    entries = []
+    for use, text in FAKE_LISTS.items():
+        path = f"fake/{use}.txt"
+        target = directory / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+        entries.append(corpus.ListEntry(use, path, hashlib.sha256(text.encode()).hexdigest(), ("test",)))
+    return corpus.Manifest(commit="0" * 40, raw_base=corpus.ALLOWED_RAW_BASE, lists=tuple(entries))
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def new_repository(path: Path) -> Path:
+    path.mkdir()
+    git(path, "init", "-q", "-b", "main")
+    git(path, "config", "user.email", "t@example.invalid")
+    git(path, "config", "user.name", "t")
+    git(path, "config", "commit.gpgsign", "false")
+    return path
+
+
+class CorpusManifestTests(unittest.TestCase):
+    def test_aems_manifest_is_pinned(self):
+        manifest = corpus.load_manifest()
+        self.assertRegex(manifest.commit, r"^[0-9a-f]{40}$")
+        self.assertEqual(manifest.raw_base, corpus.ALLOWED_RAW_BASE)
+        for entry in manifest.lists:
+            self.assertRegex(entry.sha256, r"^[0-9a-f]{64}$")
+            self.assertTrue(set(entry.checks) <= {"commit-scan", "hostile-input"}, entry.path)
+        for use in ("secret-keywords", "common-passwords", "unix-dotfiles", "versioning-metafiles", "db-backups"):
+            self.assertIn("commit-scan", manifest.entry(use).checks)
+
+    def test_unsafe_paths_are_refused(self):
+        for path in ("../etc/passwd", "/etc/passwd", "Fuzzing/../../x", "a\\b", "a/./b", "", "x\x00y"):
+            with self.subTest(path=path), self.assertRaises(corpus.CorpusError):
+                corpus._safe_relative(path)
+
+    def test_branch_or_foreign_host_is_refused(self):
+        for commit, base in (("master", corpus.ALLOWED_RAW_BASE), ("a" * 40, "https://example.com/SecLists")):
+            data = {"source": {"commit": commit, "raw_base": base},
+                    "lists": [{"use": "x", "path": "a.txt", "sha256": "0" * 64, "checks": ["t"]}]}
+            with self.subTest(commit=commit, base=base), self.assertRaises(corpus.CorpusError):
+                corpus.parse_manifest(data)
+
+    def test_duplicate_and_empty_manifests_are_refused(self):
+        entry = {"use": "x", "path": "a.txt", "sha256": "0" * 64}
+        source = {"commit": "a" * 40, "raw_base": corpus.ALLOWED_RAW_BASE}
+        for lists in ([], [entry, entry], [{**entry, "sha256": "ABC"}]):
+            with self.subTest(lists=lists), self.assertRaises(corpus.CorpusError):
+                corpus.parse_manifest({"source": source, "lists": lists})
+
+
+class CorpusFetchTests(unittest.TestCase):
+    def test_digest_mismatch_is_refused_and_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = fake_corpus(Path(directory) / "src")
+            dest = Path(directory) / "dest"
+            with self.assertRaises(corpus.CorpusError):
+                corpus.fetch(manifest, dest, download=lambda url: b"tampered\n")
+            self.assertFalse(any(dest.rglob("*.txt")))
+
+    def test_fetch_requests_only_the_pinned_commit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "src"
+            manifest = fake_corpus(source)
+            urls: list[str] = []
+
+            def download(url: str) -> bytes:
+                urls.append(url)
+                return (source / url.split(f"/{manifest.commit}/", 1)[1]).read_bytes()
+
+            corpus.fetch(manifest, Path(directory) / "dest", download=download)
+            self.assertEqual(len(urls), len(manifest.lists))
+            self.assertTrue(all(u.startswith(f"{corpus.ALLOWED_RAW_BASE}/{manifest.commit}/") for u in urls))
+
+    def test_tampered_cache_is_detected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = fake_corpus(root)
+            self.assertEqual(corpus.verify(manifest, root), ([], []))
+            (root / manifest.lists[0].path).write_text("swapped\n", encoding="utf-8")
+            self.assertEqual(corpus.verify(manifest, root)[1], [manifest.lists[0].path])
+            with self.assertRaises(corpus.CorpusError):
+                corpus.read_list(manifest.lists[0].use, dest=root, manifest=manifest)
+
+    def test_comment_lines_are_kept_only_on_request(self):
+        with tempfile.TemporaryDirectory() as directory:
+            manifest = fake_corpus(Path(directory))
+            plain = corpus.read_list("db-backups", dest=Path(directory), manifest=manifest)
+            raw = corpus.read_list("db-backups", dest=Path(directory), manifest=manifest, keep_comments=True)
+            self.assertNotIn("## comment", plain)
+            self.assertIn("## comment", raw)
+
+
+class CommitRuleTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._dir = tempfile.TemporaryDirectory()
+        root = Path(cls._dir.name)
+        cls.rules = scan.Rules(dest=root, manifest=fake_corpus(root))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._dir.cleanup()
+
+    def hits(self, line: str) -> set[str]:
+        return {f.rule for f in scan.scan_line(self.rules, "f.py", 1, line)}
+
+    def test_tokens_are_found_and_never_echoed(self):
+        for line in (f'aws = "{AWS}"', f"export GH={GITHUB}", KEY_HEADER):
+            with self.subTest(line=line[:12]):
+                findings = scan.scan_line(self.rules, "f.py", 1, line)
+                self.assertIn("token", {f.rule for f in findings})
+                secret = line.split("=")[-1].strip('" ')
+                result = scan.Result("violation", "t", findings, [])
+                for output_format in ("markdown", "json", "github"):
+                    self.assertNotIn(secret, scan.render(result, "r", output_format))
+
+    def test_weak_credentials_from_the_password_list(self):
+        self.assertIn("weak-credential", self.hits('DB_PASSWORD = "' + WEAK + '"'))
+        self.assertIn("weak-credential", self.hits('{"password": "' + "change" + "me" + '"}'))
+        self.assertNotIn("weak-credential", self.hits('label = "' + WEAK + '"'))
+
+    def test_high_entropy_secret_assignments(self):
+        self.assertIn("secret-assignment", self.hits(f'client_secret = "{HIGH_ENTROPY}"'))
+        self.assertIn("secret-assignment", self.hits(f"API_TOKEN: '{HIGH_ENTROPY}'"))
+
+    def test_references_and_placeholders_are_not_secrets(self):
+        for line in ('client_secret = "${{ secrets.CLIENT_SECRET }}"', 'api_key = os.environ["API_KEY"]',
+                     'api_key = "<your key here>"', 'secret = "xxxxxxxxxxxxxxxx"', 'password = "${PASSWORD}"',
+                     f'key = "{HIGH_ENTROPY}"', 'secret_use = "variable_time_reference"'):
+            with self.subTest(line=line):
+                self.assertEqual(self.hits(line), set())
+
+    def test_sensitive_file_names(self):
+        for path in (".env", "deploy/id_rsa", "server/.htpasswd", "home/.bash_history", "a/.git/config",
+                     "x/.ssh/authorized_keys", "backup/dump.sql", "certs/tls.pem", "keys/release.p12"):
+            with self.subTest(path=path):
+                self.assertTrue(scan.scan_path(self.rules, path))
+        for path in ("README.md", "HEAD", "docs/index.md", ".gitignore", "src/config.py", "scripts/key_rotation.py"):
+            with self.subTest(path=path):
+                self.assertFalse(scan.scan_path(self.rules, path))
+
+
+class WaiverTests(unittest.TestCase):
+    def test_waivers_need_owner_reason_and_future_expiry(self):
+        today = dt.date(2026, 12, 3)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "waivers.json"
+            path.write_text(json.dumps({"waivers": [{
+                "rule": "sensitive-file", "path": "fixtures/*", "owner": "o", "reason": "fixture", "expires": "2027-01-01",
+            }]}), encoding="utf-8")
+            entries, problems = scan.load_waivers(path, today)
+            self.assertEqual((len(entries), problems), (1, []))
+            self.assertTrue(scan.waived(scan.Finding("sensitive-file", "fixtures/.env", 0, ".env", "s"), entries))
+            self.assertFalse(scan.waived(scan.Finding("token", "fixtures/.env", 1, "jwt", "s"), entries))
+            for waiver in ({"rule": "token", "path": "*", "owner": "o", "reason": "r", "expires": "2026-01-01"},
+                           {"rule": "token", "path": "*"},
+                           {"rule": "token", "path": "*", "owner": "o", "reason": "r", "expires": "soon"}):
+                with self.subTest(waiver=waiver):
+                    path.write_text(json.dumps({"waivers": [waiver]}), encoding="utf-8")
+                    entries, problems = scan.load_waivers(path, today)
+                    self.assertEqual(entries, [])
+                    self.assertEqual([p.rule for p in problems], ["expired-waiver"])
+
+    def test_malformed_waiver_file_is_indeterminate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "waivers.json"
+            path.write_text("{not json", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                scan.load_waivers(path)
+
+
+class CommitRangeTests(unittest.TestCase):
+    def test_only_what_the_range_adds_is_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = new_repository(Path(directory) / "repo")
+            corpus_dir = Path(directory) / "corpus"
+            rules = scan.Rules(dest=corpus_dir, manifest=fake_corpus(corpus_dir))
+            (repo / "old.py").write_text(f'aws = "{AWS}"\n', encoding="utf-8")  # pre-existing: not in range
+            git(repo, "add", ".")
+            git(repo, "commit", "-q", "-m", "base")
+            base = git(repo, "rev-parse", "HEAD")
+            (repo / "old.py").write_text("aws = None\n", encoding="utf-8")  # removal: not reported
+            (repo / "new.py").write_text('DB_PASSWORD = "' + WEAK + f'"\ntoken = "{GITHUB}"\n', encoding="utf-8")
+            (repo / ".env").write_text("A=1\n", encoding="utf-8")
+            git(repo, "add", ".")
+            git(repo, "commit", "-q", "-m", f"add config\n\ndebug key {KEY_HEADER}")
+            result = scan.scan(repo, rules, base=base, head="HEAD")
+            located = {(f.rule, f.path) for f in result.findings}
+            self.assertEqual(result.outcome, "violation")
+            self.assertIn(("weak-credential", "new.py"), located)
+            self.assertIn(("token", "new.py"), located)
+            self.assertIn(("sensitive-file", ".env"), located)
+            self.assertTrue(any(f.rule == "token" and f.path.startswith("commit ") for f in result.findings))
+            self.assertNotIn("old.py", {f.path for f in result.findings})
+
+            tree = scan.scan(repo, rules, tree=True)
+            self.assertNotIn("old.py", {f.path for f in tree.findings})
+            self.assertIn(("token", "new.py"), {(f.rule, f.path) for f in tree.findings})
+
+            waivers = repo / scan.DEFAULT_WAIVERS
+            waivers.parent.mkdir(parents=True)
+            waivers.write_text(json.dumps({"waivers": [{
+                "rule": "sensitive-file", "path": ".env", "owner": "o", "reason": "synthetic", "expires": "2999-01-01",
+            }]}), encoding="utf-8")
+            waived = scan.scan(repo, rules, base=base, head="HEAD")
+            self.assertNotIn(("sensitive-file", ".env"), {(f.rule, f.path) for f in waived.findings})
+            self.assertEqual(len(waived.waived), 1)
+
+    def test_unknown_base_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = new_repository(Path(directory) / "repo")
+            corpus_dir = Path(directory) / "corpus"
+            rules = scan.Rules(dest=corpus_dir, manifest=fake_corpus(corpus_dir))
+            for base in ("0" * 40, "f" * 40, ""):
+                with self.subTest(base=base), self.assertRaises(RuntimeError):
+                    scan.scan(repo, rules, base=base)
+
+    def test_missing_corpus_is_indeterminate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = new_repository(Path(directory) / "repo")
+            code = scan.main([str(repo), "--tree", "--corpus", str(Path(directory) / "absent"), "--format", "json"])
+            self.assertEqual(code, 2)
+            self.assertEqual(scan.main([str(repo), "--tree", "--corpus", str(Path(directory) / "absent"),
+                                        "--format", "json", "--report-only"]), 0)
+
+
+HEADER = "name: t\non:\n  pull_request:\npermissions:\n  contents: read\n"
+
+
+def job(steps: str, extra: str = "") -> str:
+    return f"jobs:\n  j:\n    runs-on: ubuntu-latest\n{extra}    steps:\n{steps}"
+
+
+class WorkflowReaderTests(unittest.TestCase):
+    def test_reads_the_workflow_subset(self):
+        text = (
+            "name: t\n"
+            "on:\n  push:\n    branches: [main, 'dev-daily']\n  workflow_dispatch:\n"
+            "permissions: {}\n"
+            "jobs:\n"
+            "  a:\n    runs-on: ubuntu-24.04  # comment\n"
+            "    steps:\n"
+            "      - name: \"quoted: colon\"\n        run: |\n          echo one\n\n          echo '#two'\n"
+            "      -\n        uses: x/y@" + SHA + "\n        with:\n          persist-credentials: false\n"
+            "      - run: >-\n          a\n          b\n"
+            "    needs:\n    - b\n"
+        )
+        document = lint.load_workflow(text)
+        self.assertEqual(document["on"]["push"]["branches"], ["main", "dev-daily"])
+        self.assertIsNone(document["on"]["workflow_dispatch"])
+        self.assertEqual(document["permissions"], {})
+        steps = document["jobs"]["a"]["steps"]
+        self.assertEqual(steps[0]["name"], "quoted: colon")
+        self.assertEqual(steps[0]["run"], "echo one\n\necho '#two'")
+        self.assertIs(steps[1]["with"]["persist-credentials"], False)
+        self.assertEqual(steps[2]["run"], "a b")
+        self.assertEqual(document["jobs"]["a"]["needs"], ["b"])
+        self.assertEqual(document["jobs"]["a"]["runs-on"], "ubuntu-24.04")
+
+    def test_unsupported_yaml_is_indeterminate(self):
+        for text in ("on: &a push\njobs: {}\n", "x: !tag y\n", "a:\n\tb: 1\n", "a: [1,\n  2]\n", "a:\n  b: 1\n c: 2\n"):
+            with self.subTest(text=text):
+                findings = lint.lint_text(text, "w.yml")
+                self.assertEqual([f.severity for f in findings], ["indeterminate"])
+
+    def test_every_aems_workflow_and_action_is_readable(self):
+        paths = sorted((ROOT / ".github").rglob("*.yml"))
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(path=path.name):
+                self.assertIsInstance(lint.load_workflow(path.read_text(encoding="utf-8")), dict)
+
+
+class WorkflowRuleTests(unittest.TestCase):
+    def rules(self, body: str, severity: str = "violation") -> set[str]:
+        return {f.rule for f in lint.lint_text(body, "w.yml") if f.severity == severity}
+
+    def test_clean_workflow_passes(self):
+        body = HEADER + job(f"      - uses: actions/checkout@{SHA}\n        with:\n          persist-credentials: false\n"
+                            "      - run: echo \"$TITLE\"\n        env:\n          TITLE: ${{ github.event.pull_request.title }}\n")
+        self.assertEqual(self.rules(body), set())
+        self.assertEqual(self.rules(body, "advisory"), set())
+
+    def test_privileged_triggers(self):
+        for trigger in ("pull_request_target", "workflow_run"):
+            with self.subTest(trigger=trigger):
+                body = f"on:\n  {trigger}:\npermissions:\n  contents: read\n" + job("      - run: true\n")
+                self.assertIn("privileged-trigger", self.rules(body))
+        self.assertIn("privileged-trigger", self.rules("on: [push, pull_request_target]\npermissions: {}\n"
+                                                       + job("      - run: true\n")))
+
+    def test_unpinned_actions(self):
+        for ref in ("actions/checkout@v4", "actions/checkout@main", "evil/action@" + SHA[:7]):
+            with self.subTest(ref=ref):
+                self.assertIn("unpinned-action", self.rules(HEADER + job(f"      - uses: {ref}\n")))
+        reusable = HEADER + "jobs:\n  r:\n    uses: dlworrell/AEMS/.github/workflows/x.yml@main\n"
+        self.assertIn("unpinned-action", self.rules(reusable))
+        self.assertEqual(self.rules(HEADER + job("      - uses: ./local/action\n")), set())
+
+    def test_expression_injection_in_run(self):
+        for context in ("github.event.pull_request.title", "github.event.issue.body", "github.head_ref",
+                        "github.event.comment.body", "github.event.pull_request.head.ref",
+                        "inputs.version", "github.event.commits[0].message"):
+            with self.subTest(context=context):
+                body = HEADER + job(f"      - run: echo \"${{{{ {context} }}}}\"\n")
+                self.assertIn("expression-injection", self.rules(body))
+        safe = HEADER + job("      - run: git diff ${{ github.event.pull_request.base.sha }}\n")
+        self.assertNotIn("expression-injection", self.rules(safe))
+
+    def test_typed_inputs_are_advisory(self):
+        typed = ("on:\n  workflow_dispatch:\n    inputs:\n      strict:\n        type: boolean\n"
+                 "      level:\n        type: choice\n        options: [a, b]\n      label:\n        type: string\n"
+                 "permissions:\n  contents: read\n")
+        body = typed + job("      - run: scan ${{ inputs.strict }} ${{ github.event.inputs.level || 'a' }}\n")
+        self.assertEqual(self.rules(body), set())
+        self.assertEqual(self.rules(body, "advisory"), {"typed-input-expression"})
+        free = typed + job("      - run: echo ${{ inputs.label }}\n")
+        self.assertIn("expression-injection", self.rules(free))
+        mixed = typed + job("      - run: echo ${{ inputs.strict && github.head_ref }}\n")
+        self.assertIn("expression-injection", self.rules(mixed))
+
+    def test_permissions(self):
+        self.assertIn("missing-permissions", self.rules("on: push\n" + job("      - run: true\n")))
+        self.assertIn("missing-permissions", self.rules("on: push\npermissions: write-all\n" + job("      - run: true\n")))
+
+    def test_pipe_to_shell(self):
+        for script in ("curl -fsSL https://x.example/i.sh | bash", "wget -qO- https://x.example/i | sudo sh"):
+            with self.subTest(script=script):
+                self.assertIn("pipe-to-shell", self.rules(HEADER + job(f"      - run: {script}\n")))
+
+    def test_advisories(self):
+        body = HEADER + job(f"      - uses: actions/checkout@{SHA}\n      - run: echo ${{{{ secrets.DEPLOY_KEY }}}} > /dev/null\n")
+        self.assertEqual(self.rules(body, "advisory"), {"persisted-credentials", "pr-secrets"})
+        gated = HEADER + job("      - run: true\n        env:\n          K: ${{ secrets.K }}\n",
+                             "    if: github.event_name != 'pull_request'\n")
+        self.assertNotIn("pr-secrets", self.rules(gated, "advisory"))
+
+
+class AemsBaselineTests(unittest.TestCase):
+    def test_aems_workflows_have_no_violations(self):
+        outcome, count, findings = lint.lint_repository(ROOT)
+        bad = [f for f in findings if f.severity != "advisory"]
+        self.assertGreater(count, 0)
+        self.assertEqual((outcome, bad), ("pass", []), "\n".join(f"{f.rule} {f.where}: {f.detail}" for f in bad))
+
+
+class RepositoryInventoryTests(unittest.TestCase):
+    def test_inventory_classifies_every_repository_once(self):
+        data = json.loads((ROOT / "config" / "aes-sec-003-repositories.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["standard"], "AES-SEC-003")
+        self.assertFalse(data["policy"]["blocking_enforcement"])
+        names = [entry["full_name"] for entry in data["repositories"]]
+        self.assertEqual(len(names), len(set(names)))
+        allowed = set(data["policy"]["adoption_values"])
+        for entry in data["repositories"]:
+            with self.subTest(repository=entry["full_name"]):
+                self.assertIn(entry["adoption"], allowed)
+                self.assertTrue(entry["rationale"].strip())
+
+
+if __name__ == "__main__":
+    unittest.main()

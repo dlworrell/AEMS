@@ -35,6 +35,10 @@ AEMS currently provides:
   reference C library/application fixtures, reusable CI, and evidence schema;
 - AES-SEC-002 applicability and detector reporting with positive and negative
   synthetic fixtures;
+- draft AES-SEC-003 reporting: a pinned, digest-verified SecLists reference
+  corpus, a commit and tracked-tree scan for secrets, weak credentials and
+  sensitive files, and a GitHub Actions workflow security lint, distributed as
+  a reusable workflow;
 - role- and ownership-aware repository inventories for both standards;
 - GitHub Actions workflows for local and ecosystem reporting;
 - JSON and Markdown reports;
@@ -153,6 +157,14 @@ python3 scripts/aes_sec_002_aggregate.py \
   --output build/aems/aes-sec-002.md
 ```
 
+Run the draft AES-SEC-003 checks against one checkout (report-only):
+
+```sh
+python3 scripts/aes_sec_003_corpus.py fetch
+python3 scripts/aes_sec_003_commit_scan.py /path/to/repository --tree --format markdown
+python3 scripts/aes_sec_003_workflow_lint.py /path/to/repository --format markdown
+```
+
 Run the project-owned repository inventories:
 
 ```sh
@@ -178,6 +190,8 @@ are not scanned by default.
   native profile assignments;
 - `config/aes-sec-002-repositories.json`: reporting-mode applicability and
   rationale;
+- `config/aes-sec-003-repositories.json` and `config/aes-sec-003-seclists.json`:
+  AES-SEC-003 adoption inventory and the pinned SecLists reference corpus;
 - `config/aes-bld-001-repositories.json`: active-native, planned-native,
   reference, and third-party build-parity rollout inventory;
 - `scripts/aems_project_zero.py`: AES-002 lifecycle assessment and evidence;
@@ -197,6 +211,10 @@ are not scanned by default.
   Clang-Tidy and fast banned-API governance control;
 - `scripts/aes_sec_002_scan.py` and `scripts/aes_sec_002_aggregate.py`:
   non-blocking applicability and detector reports;
+- `scripts/aes_sec_003_corpus.py`, `scripts/aes_sec_003_commit_scan.py`,
+  `scripts/aes_sec_003_workflow_lint.py`, `.github/actions/aes-sec-003/` and
+  `.github/workflows/aes-sec-003-distributed.yml`: draft AES-SEC-003 corpus,
+  commit scan, workflow lint and distributed reporting;
 - `templates/`: opt-in native build and workflow presets;
 - `scripts/package_compliance_evidence.py`: stable JSON evidence-envelope
   packager;
@@ -239,6 +257,8 @@ conformance as proof of closure.
   — implemented blocking review-disposition ratchet
 - [AES-SEC-002 reporting plan](docs/engineering/AES-SEC-002-reporting-plan.md)
   — reporting only
+- [AES-SEC-003 reporting plan](docs/engineering/AES-SEC-003-reporting-plan.md)
+  — draft, reporting only ([AEMS-ADR-003](docs/adr/AEMS-ADR-003-seclists-reference-corpus.md), Proposed)
 - [AES CodeQL implementation](docs/engineering/AES-CodeQL.md)
   — proposed source-pinned query packs, synthetic tests, and reporting-only evidence
 - [AES-BLD-001 enforcement plan](docs/engineering/AES-BLD-001-enforcement-plan.md)
