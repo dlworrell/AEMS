@@ -60,7 +60,9 @@ runs:
         AEMS_MODE: ${{ inputs.mode }}
         AEMS_OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
       run: |
-        set -uo pipefail
+        # GitHub runs `shell: bash` with -e; each check's exit status is
+        # recorded explicitly instead, so -e stays off for this step.
+        set +e -uo pipefail
         scripts="$GITHUB_ACTION_PATH/../../../scripts"
         case "$AEMS_MODE" in
           report-only|enforce) ;;
@@ -76,8 +78,9 @@ runs:
           local label=$1 status=$2 outcome
           outcome=$(outcome_of "$status")
           printf -- '- **%s**: %s (exit %s, mode %s)\n' "$label" "$outcome" "$status" "$AEMS_MODE" | tee -a "$out/outcomes.md"
-          (( status > 1 )) && status=2
-          (( status > worst )) && worst=$status
+          if (( status > 1 )); then status=2; fi
+          if (( status > worst )); then worst=$status; fi
+          return 0
         }
 
         python3 "$scripts/aes_sec_003_corpus.py" fetch
