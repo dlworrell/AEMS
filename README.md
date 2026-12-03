@@ -35,7 +35,7 @@ AEMS currently provides:
   reference C library/application fixtures, reusable CI, and evidence schema;
 - AES-SEC-002 applicability and detector reporting with positive and negative
   synthetic fixtures;
-- draft AES-SEC-003 reporting: a pinned, digest-verified SecLists reference
+- AES-SEC-003 reporting: a pinned, digest-verified SecLists reference
   corpus, a commit and tracked-tree scan for secrets, weak credentials and
   sensitive files, and a GitHub Actions workflow security lint, distributed as
   a reusable workflow;
@@ -157,7 +157,7 @@ python3 scripts/aes_sec_002_aggregate.py \
   --output build/aems/aes-sec-002.md
 ```
 
-Run the draft AES-SEC-003 checks against one checkout (report-only):
+Run the AES-SEC-003 checks against one checkout (report-only):
 
 ```sh
 python3 scripts/aes_sec_003_corpus.py fetch
@@ -213,7 +213,7 @@ are not scanned by default.
   non-blocking applicability and detector reports;
 - `scripts/aes_sec_003_corpus.py`, `scripts/aes_sec_003_commit_scan.py`,
   `scripts/aes_sec_003_workflow_lint.py`, `.github/actions/aes-sec-003/` and
-  `.github/workflows/aes-sec-003-distributed.yml`: draft AES-SEC-003 corpus,
+  `.github/workflows/aes-sec-003-distributed.yml`: AES-SEC-003 corpus,
   commit scan, workflow lint and distributed reporting;
 - `templates/`: opt-in native build and workflow presets;
 - `scripts/package_compliance_evidence.py`: stable JSON evidence-envelope
@@ -246,11 +246,11 @@ conformance as proof of closure.
 
 ## Authoritative documents
 
-- [AEMS project charter](docs/AEMS-001-project-charter.md) — draft
+- [AEMS project charter](docs/AEMS-001-project-charter.md) — adopted
 - [Standards execution model](docs/architecture/standards-execution-model.md) —
-  draft
+  adopted
 - [Artifact and traceability model](docs/architecture/artifact-and-traceability-model.md)
-  — draft implementation contract
+  — adopted implementation contract
 - [AES-DEV-001 enforcement plan](docs/engineering/AES-DEV-001-enforcement-plan.md)
   — clean reporting ratchet
 - [AES-SEC-001 enforcement plan](docs/engineering/AES-SEC-001-enforcement-plan.md)
@@ -258,7 +258,7 @@ conformance as proof of closure.
 - [AES-SEC-002 reporting plan](docs/engineering/AES-SEC-002-reporting-plan.md)
   — reporting only
 - [AES-SEC-003 reporting plan](docs/engineering/AES-SEC-003-reporting-plan.md)
-  — draft, reporting only ([AEMS-ADR-003](docs/adr/AEMS-ADR-003-seclists-reference-corpus.md), Proposed)
+  — reporting only ([AEMS-ADR-003](docs/adr/AEMS-ADR-003-seclists-reference-corpus.md), Proposed)
 - [AES CodeQL implementation](docs/engineering/AES-CodeQL.md)
   — proposed source-pinned query packs, synthetic tests, and reporting-only evidence
 - [AES-BLD-001 enforcement plan](docs/engineering/AES-BLD-001-enforcement-plan.md)

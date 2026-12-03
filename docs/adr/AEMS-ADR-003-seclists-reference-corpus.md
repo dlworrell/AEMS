@@ -7,7 +7,7 @@ Decision authority: Donovan Worrell
 Owner: AEMS
 Numbering: AEMS-ADR-001 is reserved for the unpublished `aems` CLI decision
 (Catylist ADR-0007) and AEMS-ADR-002 is in use, so this record takes 003.
-Dependencies: Catylist ADR-0004, ADR-0007 and ADR-0009; draft AES-SEC-003; the
+Dependencies: Catylist ADR-0004, ADR-0007 and ADR-0009; AES-SEC-003; the
 code-noodling pilot (`docs/adr/ADR-0001-seclists-security-assessment-corpus.md`,
 pull request #322).
 

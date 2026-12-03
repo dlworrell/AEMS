@@ -1,6 +1,6 @@
 # Merged-Branch Cleanup
 
-Status: Draft implementation; not yet run
+Status: Adopted implementation; not yet run
 Owner: AEMS
 Issue: dlworrell/Catylist#14
 Related decision: `dlworrell/Catylist/docs/adr/ADR-0006-default-branch-protection-and-signed-commits.md`

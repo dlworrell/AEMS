@@ -1,6 +1,6 @@
 # AES-SEC-003 Reporting Plan
 
-Status: Draft reporting implementation; the upstream standard is Draft
+Status: Adopted reporting implementation; the upstream standard is Adopted (Catylist ADR-0018)
 Owner: AEMS
 Decision: [AEMS-ADR-003](../adr/AEMS-ADR-003-seclists-reference-corpus.md)
 Upstream standard: `dlworrell/AES/standards/AES-SEC-003-repository-secret-hygiene-workflow-security-and-hostile-input-verification.md`
@@ -8,7 +8,7 @@ Pilot: `dlworrell/code-noodling` ADR-0001 and pull request #322
 
 ## Purpose
 
-This plan defines the first AEMS implementation of draft AES-SEC-003. It
+This plan defines the first AEMS implementation of AES-SEC-003. It
 provides shared detectors for the repository-wide parts of the standard (commit
 and tree secret hygiene, and GitHub Actions workflow security). It also
 publishes the pinned hostile-input corpus that governed repositories use for
@@ -117,7 +117,7 @@ findings are identical to the pilot's PyYAML-based lint.
 
 Blocking requires, in order:
 
-1. AES adopts AES-SEC-003;
+1. AES adopts AES-SEC-003 (done: Catylist ADR-0018);
 2. a retained reporting baseline for the repository;
 3. first-run findings fixed or waived;
 4. the owner approves the repository's transition (Catylist ADR-0009 decision 8);

@@ -1,6 +1,6 @@
 # AEMS Artifact and Traceability Model
 
-Status: Draft implementation contract
+Status: Adopted implementation contract
 Owner: AEMS
 Issue: #1
 Upstream authority: Catylist, AES-002, AES-003, CAN-130
