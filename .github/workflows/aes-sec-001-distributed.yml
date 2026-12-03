@@ -84,6 +84,7 @@ jobs:
           python-version: "3.x"
 
       - name: Install Clang-Tidy
+        timeout-minutes: 15
         run: |
           sudo apt-get update
           sudo apt-get install --yes clang-tidy
