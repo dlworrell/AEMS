@@ -170,6 +170,7 @@
     "dlworrell/atarix:fitment:0b52e6d0085a7a64cec118c98d29e00c3b9e0216": "success:Ready for release:5611fffe3b34",
     "dlworrell/atarix:fitment:1b6c52c2861b7cc85073069dac34376d64cd3e16": "failure:Not ready for release:e77e252a8413",
     "dlworrell/atarix:fitment:1c6131481424dac74ebca1412260a394831914f5": "success:Ready for release:ccc51cd67fe0",
+    "dlworrell/atarix:fitment:1e1c38066e54c854f1689a80c9c1f234d03f3b4a": "failure:Not ready for release:2979d68cc7d3",
     "dlworrell/atarix:fitment:21b7b10750527157d8be9481110613727302ad98": "success:Ready for release:84c35d8e0e7c",
     "dlworrell/atarix:fitment:3258af9971bb5bbf07c81a1fcd1c254042f23bbc": "success:Ready for release:f2380eb7e0e7",
     "dlworrell/atarix:fitment:4207fabb658a638dea3f32e2c9d9dd0676886e41": "success:Ready for release:a03c9623e9a7",
@@ -373,7 +374,7 @@
       "reviewed": "5bd8da8bfad3c325a4a13735f4f8f36b724a2281"
     },
     "dlworrell/atarix": {
-      "reviewed": "e820eb4e30c962f35fd998263a6451fd30b5fe00"
+      "reviewed": "1e1c38066e54c854f1689a80c9c1f234d03f3b4a"
     },
     "dlworrell/code-noodling": {
       "reviewed": "d3733e5d73aa164e24ef34e6535f3271d25528db"
