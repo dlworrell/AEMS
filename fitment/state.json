@@ -38,6 +38,7 @@
     "dlworrell/AEMS:fitment/source:e873ca5cd497ecf42dd1df6974a4b737fb901044": "success:fitment \u2192 main is the ADR-0013 promotion path:e5d84c08315e",
     "dlworrell/AEMS:fitment/source:eee3ed527bd2fcd217890e3f6b7173fa52ae69b2": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:03b1a50715d1",
     "dlworrell/AEMS:fitment/source:f1d473064c8b2a512f849716e187ca488d437d88": "success:fitment \u2192 main is the ADR-0013 promotion path:a24b46bbc720",
+    "dlworrell/AEMS:fitment/source:f45f3760beaf63b64bef936284df1c58579086a6": "success:fitment \u2192 main is the ADR-0013 promotion path:06fa799f51b8",
     "dlworrell/AEMS:fitment/source:f82d995e5a91ce0b9a8f25620a51b9526e1f153f": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:81e2f9d9e406",
     "dlworrell/AEMS:fitment/source:fbd37f5efaa3ff952dbc1eba2032bbf80ed51a48": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:bae444b2f3ea",
     "dlworrell/AEMS:fitment/source:fe172a74224e4b1ed31d603c83868e9b3a9c794e": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:bc09009382e7",
@@ -68,6 +69,7 @@
     "dlworrell/AEMS:fitment:e873ca5cd497ecf42dd1df6974a4b737fb901044": "success:Ready for release:d6925637b646",
     "dlworrell/AEMS:fitment:ecad36ecca1ac98628fa3ea9e4422e6b6bca73b7": "failure:Not ready for release:e77e252a8413",
     "dlworrell/AEMS:fitment:f1d473064c8b2a512f849716e187ca488d437d88": "success:Ready for release:12592e87933a",
+    "dlworrell/AEMS:fitment:f45f3760beaf63b64bef936284df1c58579086a6": "success:Ready for release:78ca1f405f3f",
     "dlworrell/AES:fitment/source:9621195801aace56fab186c1affba9ca7a7e928e": "success:fitment \u2192 main is the ADR-0013 promotion path:4418bf76a913",
     "dlworrell/AES:fitment/source:9d1b66ada7ad1a0238518489ef9987d29c1e62a9": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:0d94e967328f",
     "dlworrell/AES:fitment/source:b434284224e9e545237f0f02bfaa46936437dc9b": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:49944386a0ee",
@@ -152,6 +154,7 @@
     "dlworrell/atarix:fitment/source:e245ca32b0f02b0354b11101f9ca0670cc14d2fb": "success:fitment \u2192 main is the ADR-0013 promotion path:6d86f5524f8d",
     "dlworrell/atarix:fitment/source:ea5e0508f24a098886cd434f0161249ab0801b3c": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:044ea6c344e5",
     "dlworrell/atarix:fitment/source:ea7d10d404ce287eabdf794cda5f83b03ad8a5f4": "success:fitment \u2192 main is the ADR-0013 promotion path:b5592d139d13",
+    "dlworrell/atarix:fitment/source:f47073266edb241e14aad24559f853c030f63f11": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:c5a5fb06521f",
     "dlworrell/atarix:fitment:0b52e6d0085a7a64cec118c98d29e00c3b9e0216": "success:Ready for release:5611fffe3b34",
     "dlworrell/atarix:fitment:1b6c52c2861b7cc85073069dac34376d64cd3e16": "failure:Not ready for release:e77e252a8413",
     "dlworrell/atarix:fitment:1c6131481424dac74ebca1412260a394831914f5": "success:Ready for release:ccc51cd67fe0",
@@ -191,6 +194,7 @@
     "dlworrell/code-noodling:fitment/source:6848c9c610c5c4d04c0d779fb492a2bf47107cd1": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:fe2482087748",
     "dlworrell/code-noodling:fitment/source:71b571d1cc468e3e22c341993f1ddc3143bc117e": "success:fitment \u2192 main is the ADR-0013 promotion path:fb5d2e7ac434",
     "dlworrell/code-noodling:fitment/source:75249b48e36422925b1be5f876cfa106b8fa66d2": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:b60674edd71e",
+    "dlworrell/code-noodling:fitment/source:7ac87da0f33038f397d0f76b6ba362b55b9a00d1": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:4966e7dc5994",
     "dlworrell/code-noodling:fitment/source:85bab74a6efdf6d497ee4f070e57965bcb4463ba": "success:fitment \u2192 main is the ADR-0013 promotion path:ec2a4ea4d8bc",
     "dlworrell/code-noodling:fitment/source:8e8cb9958cb14313ba1b721ca26542cfd6ec78e4": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:8c4ff9dfe93b",
     "dlworrell/code-noodling:fitment/source:905cb666290ac848b2260b407d4ad6d2ec5e304d": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:a7a5c99693a7",
@@ -273,6 +277,7 @@
     "dlworrell/evo:fitment/source:9dbf6312eaaf8d3db460f2bb0eec2cf7de35cf61": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:c25dbca50cde",
     "dlworrell/evo:fitment/source:9f28f5201d52b5e034d1fe864343da50a73ec42b": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:15c36a693fc9",
     "dlworrell/evo:fitment/source:a6f8d7b9b4d5cb16bfd1893dfebdf9780d63bb4c": "success:fitment \u2192 main is the ADR-0013 promotion path:730016575555",
+    "dlworrell/evo:fitment/source:b3c2950052c3dd2019cc8f214930cf83e5e13bcf": "success:fitment \u2192 main is the ADR-0013 promotion path:5323cb9e0393",
     "dlworrell/evo:fitment/source:c7606adca57b22adf305084ece392882dd6cc2b3": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:697232337aed",
     "dlworrell/evo:fitment/source:cce7fde6cd39084776c4c75e2bc508dc18b54bfa": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:8bc9649e99a4",
     "dlworrell/evo:fitment/source:cdeeac3c588bcc1c4d1c7e2eb9b172e001041e67": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:75437e44fa73",
@@ -289,6 +294,7 @@
     "dlworrell/evo:fitment:9e6d23d4b7bc78374553d9944a614d0c33aaef9f": "failure:Not ready for release:c817cbe3bcca",
     "dlworrell/evo:fitment:a6f8d7b9b4d5cb16bfd1893dfebdf9780d63bb4c": "success:Ready for release:c17e377748a9",
     "dlworrell/evo:fitment:abe14ddc8a07f145f21e0595c8b8b6fbabd20bfa": "failure:Not ready for release:48958b2cff64",
+    "dlworrell/evo:fitment:b3c2950052c3dd2019cc8f214930cf83e5e13bcf": "success:Ready for release:6ba4c64271b8",
     "dlworrell/evo:fitment:b4e2f74185b77b58f35defa001a8002703150133": "success:Ready for release:09da236ab968",
     "dlworrell/evo:fitment:d6d1b795ef658fc40394f4e0e7ec627b70ec45c9": "failure:Not ready for release:1fbd3956d454",
     "dlworrell/evo:fitment:e08409f4ddc75057bce3b92c64df84c61834618c": "failure:Not ready for release:48958b2cff64",
@@ -325,7 +331,7 @@
   },
   "repos": {
     "dlworrell/AEMS": {
-      "reviewed": "a41ddbd4118336076193cd40fa7e615c71a9e70a"
+      "reviewed": "f45f3760beaf63b64bef936284df1c58579086a6"
     },
     "dlworrell/AES": {
       "reviewed": "e6fc8a7e9be2fcfd200bfd19e22cb62bc9f5ee10"
@@ -358,7 +364,7 @@
       "reviewed": "c242c06ec10771efe754f8a48448411b67a9c8ee"
     },
     "dlworrell/evo": {
-      "reviewed": "3f12650167e65c0f2846991e9bc2d3839981d6fb"
+      "reviewed": "b3c2950052c3dd2019cc8f214930cf83e5e13bcf"
     },
     "dlworrell/herkules-1934-english": {
       "reviewed": "0a398abcab006e5164a771843586d86b56a658cf"
