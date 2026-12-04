@@ -43,6 +43,7 @@ import urllib.parse
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from ring0_sweep import (  # noqa: E402  (shared GitHub I/O and limits)
+    commit_check_runs,
     APP_SLUG,
     FULL_NAME_PATTERN,
     LEDGER_BRANCH,
@@ -789,7 +790,7 @@ class Cycle:
             self.gh.post(f"/repos/{repository}/issues", body)
 
     def post_gate(self, repository: str, head: str, review: tuple[bool, str]) -> str:
-        runs = (self.gh.get(f"/repos/{repository}/commits/{head}/check-runs?per_page=100") or {}).get("check_runs", [])
+        runs = commit_check_runs(self.gh, repository, head)
         blocking = [i for i in self.open_fitment_issues(repository)
                     if {l.get("name") for l in i.get("labels") or []} & set(BLOCKING)]
         conclusion, title, summary = gate(ci_outcome(runs), blocking, review)
@@ -802,7 +803,7 @@ class Cycle:
         daily = self.gh.get(f"/repos/{repository}/compare/{FITMENT}...{DAILY}") or {}
         if daily.get("ahead_by", 0) > 0 and not self.gh.get_all(
                 f"/repos/{repository}/pulls?state=open&head={owner}:{DAILY}&base={FITMENT}&per_page=10"):
-            runs = (self.gh.get(f"/repos/{repository}/commits/{daily_head}/check-runs?per_page=100") or {}).get("check_runs", [])
+            runs = commit_check_runs(self.gh, repository, daily_head)
             green, why = ci_outcome(runs)
             if green:
                 self.open_pull_request(repository, default, DAILY, FITMENT, daily_head,

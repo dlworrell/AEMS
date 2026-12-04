@@ -96,8 +96,8 @@ def target_routes(first=None, second=None) -> dict:
     routes = installed(TARGET, OTHER)
     routes[f"/repos/{TARGET}/pulls/7"] = first or pull()
     routes[f"/repos/{OTHER}/pulls/3"] = second or pull(3, HEAD_B, "main", title="Adopt ADR-0013")
-    routes[f"/repos/{TARGET}/commits/{HEAD_A}/check-runs?per_page=100"] = GREEN
-    routes[f"/repos/{OTHER}/commits/{HEAD_B}/check-runs?per_page=100"] = GREEN
+    routes[f"/repos/{TARGET}/commits/{HEAD_A}/check-runs?per_page=100&page=1"] = GREEN
+    routes[f"/repos/{OTHER}/commits/{HEAD_B}/check-runs?per_page=100&page=1"] = GREEN
     return routes
 
 
@@ -315,7 +315,7 @@ class ExecutorTests(unittest.TestCase):
         own["head"].update({"ref": head_ref, "label": f"dlworrell:{head_ref}", "repo": repo})
         own["base"]["repo"] = {"default_branch": default_branch}
         routes = target_routes(first=own)
-        routes[f"/repos/{TARGET}/commits/{HEAD_A}/check-runs?per_page=100"] = {"check_runs": runs}
+        routes[f"/repos/{TARGET}/commits/{HEAD_A}/check-runs?per_page=100&page=1"] = {"check_runs": runs}
         gh = FakeGitHub(routes)
         text = manifest_text([{"repository": TARGET, "pull_request": 7, "base": base, "head_sha": HEAD_A}])
         run = executor(gh, text=text)
@@ -365,7 +365,7 @@ class ExecutorTests(unittest.TestCase):
                             "repo": {"full_name": TARGET}})
         own["base"]["repo"] = {"default_branch": "main"}
         routes = target_routes(first=own)
-        routes[f"/repos/{TARGET}/commits/{HEAD_A}/check-runs?per_page=100"] = {"check_runs": [GREEN["check_runs"][0]]}
+        routes[f"/repos/{TARGET}/commits/{HEAD_A}/check-runs?per_page=100&page=1"] = {"check_runs": [GREEN["check_runs"][0]]}
         gh = FakeGitHub(routes)
         text = manifest_text([{"repository": TARGET, "pull_request": 7, "base": "dev-daily", "head_sha": HEAD_A}])
         run = executor(gh, dry_run=True, text=text)
@@ -391,7 +391,7 @@ class ExecutorTests(unittest.TestCase):
                                ({"check_runs": [{"name": "ci", "status": "completed", "conclusion": "failure"}]},
                                 "failing")):
             routes = target_routes()
-            routes[f"/repos/{TARGET}/commits/{HEAD_A}/check-runs?per_page=100"] = runs
+            routes[f"/repos/{TARGET}/commits/{HEAD_A}/check-runs?per_page=100&page=1"] = runs
             gh = FakeGitHub(routes)
             run = executor(gh)
             run.run()
