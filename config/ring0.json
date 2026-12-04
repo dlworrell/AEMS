@@ -1,6 +1,6 @@
 {
   "schema": "aems.ring0-config.v1",
-  "description": "Ring 0 sweep coverage (Catylist ADR-0000 and ADR-0010). A repository is added here when it adopts ADR-0000. ruleset-sandbox is configured as experimental coverage in this implementation. Pending Catylist ADR-0014 proposes making it optional rather than a required testbed or adoption gate; it has not been accepted upstream. The retained proposal is docs/engineering/Catylist-experimental-sandbox-20261026.patch. standing_adr maps a repository to bot logins whose automated pull requests are covered by a standing ADR (Code, Law 1). automation_publishing lists workflow-owned automation/ branches that ring-0 may open pull requests for (Catylist ADR-0012): exactly one GitHub-signed commit by an allowed bot, touching only the listed paths.",
+  "description": "Ring 0 sweep coverage (Catylist ADR-0000 and ADR-0010). A repository is added here when it adopts ADR-0000. ruleset-sandbox is configured as experimental coverage in this implementation. Pending Catylist ADR-0014 proposes making it optional rather than a required testbed or adoption gate; it has not been accepted upstream. The retained proposal is docs/engineering/Catylist-experimental-sandbox-20261026.patch. standing_adr maps a repository to bot logins whose automated pull requests are covered by a standing ADR (Code, Law 1). automation_publishing lists workflow-owned automation/ branches that ring-0 may open pull requests for (Catylist ADR-0012): exactly one GitHub-signed commit by an allowed bot, touching only the listed paths. An optional body_path names a generated report inside those paths that ring-0 appends to the pull request body and keeps current when the branch is republished.",
   "catylist": "dlworrell/Catylist",
   "ledger_repository": "dlworrell/AEMS",
   "model": "claude-opus-5-5",
@@ -10,6 +10,20 @@
   ],
   "standing_adr": {},
   "automation_publishing": {
+    "dlworrell/AEMS": [
+      {
+        "branch": "automation/aes-sec-003-corpus-refresh",
+        "paths": [
+          "config/aes-sec-003-seclists.json",
+          "docs/engineering/reports/aes-sec-003-corpus-refresh.md"
+        ],
+        "authors": [
+          "github-actions[bot]"
+        ],
+        "base": "dev-daily",
+        "body_path": "docs/engineering/reports/aes-sec-003-corpus-refresh.md"
+      }
+    ],
     "dlworrell/atarix": [
       {
         "branch": "automation/project-zero-inventory",

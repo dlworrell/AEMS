@@ -165,6 +165,13 @@ python3 scripts/aes_sec_003_commit_scan.py /path/to/repository --tree --format m
 python3 scripts/aes_sec_003_workflow_lint.py /path/to/repository --format markdown
 ```
 
+Preview a SecLists pin refresh without changing anything (add `--write` to
+rewrite the manifest):
+
+```sh
+python3 scripts/aes_sec_003_corpus_refresh.py refresh --scan-root .
+```
+
 Run the project-owned repository inventories:
 
 ```sh
@@ -215,6 +222,11 @@ are not scanned by default.
   `scripts/aes_sec_003_workflow_lint.py`, `.github/actions/aes-sec-003/` and
   `.github/workflows/aes-sec-003-distributed.yml`: AES-SEC-003 corpus,
   commit scan, workflow lint and distributed reporting;
+- `scripts/aes_sec_003_corpus_refresh.py` and
+  `.github/workflows/aes-sec-003-corpus-refresh.yml`: the weekly SecLists pin
+  refresh, published as a signed commit through
+  `.github/scripts/publish_signed_pr.py` for ring-0 to open as a pull request
+  into `dev-daily`, and the daily report-only canary (unpinned, not evidence);
 - `templates/`: opt-in native build and workflow presets;
 - `scripts/package_compliance_evidence.py`: stable JSON evidence-envelope
   packager;

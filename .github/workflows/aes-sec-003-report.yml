@@ -31,8 +31,11 @@ jobs:
         with:
           python-version: "3.x"
 
-      - name: Prove synthetic detectors
-        run: python3 -m unittest discover -s tests -p 'test_aes_sec_003.py' -v
+      - name: Prove synthetic detectors, the pin refresh and the canary
+        run: python3 -m unittest discover -s tests -p 'test_aes_sec_003*.py' -v
+
+      - name: Prove the signed publisher used by the refresh
+        run: python3 -m unittest discover -s tests -p 'test_publish_signed_pr.py' -v
 
       - name: Report AEMS commit scan and workflow lint
         uses: ./.github/actions/aes-sec-003

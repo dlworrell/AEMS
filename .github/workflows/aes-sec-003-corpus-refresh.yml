@@ -1,0 +1,189 @@
+name: AES-SEC-003 Corpus Refresh and Canary (the canary is unpinned, not evidence)
+
+# Two jobs keep the pinned SecLists corpus current (AEMS-ADR-003):
+#
+# canary   Daily and report-only. Runs the AES-SEC-003 checks against SecLists'
+#          latest default-branch commit next to the pinned corpus, so new
+#          findings show before the pin moves. UNPINNED CANARY, NOT EVIDENCE:
+#          it never fails a check, gates a pull request or changes the
+#          manifest. New violations open (or update) one issue labelled
+#          aes-sec-003-canary, which it closes when they clear.
+# refresh  Weekly, or on dispatch. When a listed file changed (or was deleted
+#          or moved) upstream, publishes one GitHub-signed commit to
+#          automation/aes-sec-003-corpus-refresh. ring-0 opens the pull request
+#          into dev-daily (Catylist ADR-0012 and ADR-0013), with the generated
+#          report as its body; the owner merges it (Catylist ADR-0016).
+#
+# Scheduled runs read this file from the default branch, so they start once it
+# is released to main; both jobs check out and propose into dev-daily.
+# See docs/engineering/AES-SEC-003-reporting-plan.md.
+
+on:
+  schedule:
+    - cron: '37 4 * * *'
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      refresh:
+        description: Also run the pin refresh and publish its branch when something relevant changed.
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: aes-sec-003-corpus-refresh
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  canary:
+    name: Unpinned canary, not evidence (report-only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # issues: write is only for the single aes-sec-003-canary issue.
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      commit: ${{ steps.canary.outputs.commit }}
+    steps:
+      - name: Check out AEMS dev-daily
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev-daily
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+
+      - name: Run the unpinned canary (not evidence)
+        id: canary
+        timeout-minutes: 15
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/aes-sec-003-canary"
+          python3 scripts/aes_sec_003_corpus_refresh.py canary --scan-root . \
+            --test-command "python3 -m unittest -q tests.test_aes_sec_003" \
+            --run-url "$RUN_URL" --report "$out/canary.md" --json "$out/canary.json" > /dev/null
+          commit=$(jq -r '.latest_commit // ""' "$out/canary.json")
+          if [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open, update or close the canary issue
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          out="$RUNNER_TEMP/aes-sec-003-canary"
+          python3 scripts/aes_sec_003_corpus_refresh.py canary-issue \
+            --report "$out/canary.json" --markdown "$out/canary.md"
+
+      - name: Upload canary report (not evidence)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aes-sec-003-unpinned-canary-not-evidence-${{ github.run_id }}
+          path: ${{ runner.temp }}/aes-sec-003-canary/
+          if-no-files-found: warn
+          retention-days: 30
+
+  refresh:
+    name: Pin refresh (signed branch; ring-0 opens the pull request)
+    needs: canary
+    if: ${{ !cancelled() && (github.event.schedule == '17 5 * * 1' || (github.event_name == 'workflow_dispatch' && inputs.refresh)) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # contents: write is only for the GitHub-signed commit on the automation
+    # branch; the dev-daily and main rulesets still protect those branches.
+    permissions:
+      contents: write
+    steps:
+      - name: Check out AEMS dev-daily
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: dev-daily
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+
+      - name: Refresh the pin
+        id: refresh
+        timeout-minutes: 20
+        env:
+          CANARY_COMMIT: ${{ needs.canary.outputs.commit }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          extra=()
+          # Assess the commit the canary tested, and cite that run.
+          if [[ "$CANARY_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            extra=(--target "$CANARY_COMMIT" --canary-run "$RUN_URL")
+          fi
+          python3 scripts/aes_sec_003_corpus_refresh.py refresh --write --scan-root . \
+            --test-command "python3 -m unittest -q tests.test_aes_sec_003" \
+            "${extra[@]}" --run-url "$RUN_URL" \
+            --report docs/engineering/reports/aes-sec-003-corpus-refresh.md \
+            --json "$RUNNER_TEMP/aes-sec-003-refresh.json" > /dev/null
+          code=$?
+          status=$(jq -r '.status' "$RUNNER_TEMP/aes-sec-003-refresh.json") || exit 2
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          echo "title=$(jq -r '.title' "$RUNNER_TEMP/aes-sec-003-refresh.json" | tr -d '\r\n')" >> "$GITHUB_OUTPUT"
+          if (( code > 1 )); then
+            exit "$code"
+          fi
+
+      - name: Verify the rewritten manifest
+        if: ${{ steps.refresh.outputs.status == 'changed' }}
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          python3 scripts/aes_sec_003_corpus.py fetch --dest "$RUNNER_TEMP/aes-sec-003-verify"
+          python3 -m unittest -q tests.test_aes_sec_003 tests.test_aes_sec_003_corpus_refresh
+
+      - name: Publish the refresh branch (ring-0 opens the pull request)
+        if: ${{ steps.refresh.outputs.status == 'changed' || steps.refresh.outputs.status == 'blocked' }}
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ steps.refresh.outputs.title }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/publish_signed_pr.py \
+            --branch automation/aes-sec-003-corpus-refresh \
+            --title "$TITLE" \
+            --base dev-daily \
+            --base-sha "$(git rev-parse HEAD)" \
+            --pr-opener ring-0 \
+            config/aes-sec-003-seclists.json \
+            docs/engineering/reports/aes-sec-003-corpus-refresh.md
+
+      - name: Fail visibly when the refresh is blocked
+        if: ${{ steps.refresh.outputs.status == 'blocked' }}
+        run: |
+          echo "::error title=AES-SEC-003 corpus refresh::A listed SecLists file was deleted or moved upstream; see the refresh pull request."
+          exit 1
+
+      - name: Upload refresh report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aes-sec-003-corpus-refresh-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/aes-sec-003-refresh.json
+            docs/engineering/reports/aes-sec-003-corpus-refresh.md
+          if-no-files-found: warn
+          retention-days: 30

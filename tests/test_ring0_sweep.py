@@ -331,6 +331,7 @@ class FakeGitHub:
         self.raw_pages = raw or {}
         self.posts: list[tuple[str, dict]] = []
         self.puts: list[tuple[str, dict]] = []
+        self.patches: list[tuple[str, dict]] = []
         self.mutations: list[tuple[str, dict]] = []
 
     def _match(self, path):
@@ -357,6 +358,10 @@ class FakeGitHub:
 
     def put(self, path, body):
         self.puts.append((path, body))
+        return {}
+
+    def patch(self, path, body):
+        self.patches.append((path, body))
         return {}
 
     def graphql(self, query, variables):
@@ -798,6 +803,80 @@ class PublicationSweepTests(unittest.TestCase):
         gh, sweep, _ = self.run_sweep(compare(), dry_run=True)
         self.assertEqual(gh.posts, [])
         self.assertIn("dry run", sweep.ledger.records[0]["action"])
+
+
+REPORT_BRANCH = "automation/aes-sec-003-corpus-refresh"
+REPORT_PATH = "docs/engineering/reports/aes-sec-003-corpus-refresh.md"
+REPORT_TARGET = r0.PublishTarget(REPORT_BRANCH, ("config/aes-sec-003-seclists.json", REPORT_PATH),
+                                 ("github-actions[bot]",), "dev-daily", REPORT_PATH)
+
+
+class PublicationReportTests(unittest.TestCase):
+    """A target's body_path report is carried into, and kept current in, the pull request body."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_sweep(self, report, open_prs=None, dry_run=False):
+        files = ["config/aes-sec-003-seclists.json", REPORT_PATH]
+        gh = FakeGitHub(routes(**{
+            "/installation/repositories": {"repositories": [{"full_name": REPO}, {"full_name": PUB_REPO}]},
+            f"/repos/{PUB_REPO}": {"default_branch": "main"},
+            f"/repos/{PUB_REPO}/compare/dev-daily...{REPORT_BRANCH}": compare(files=files),
+            f"/repos/{PUB_REPO}/pulls?state=open&head=dlworrell:{REPORT_BRANCH}&base=dev-daily&per_page=10":
+                open_prs or [],
+            f"/repos/{PUB_REPO}/contents/{REPORT_PATH}": b64(report),
+        }))
+        sweep, _ = make_sweep(gh, dry_run=dry_run, tmp=self.tmp.name, publishing={PUB_REPO: [REPORT_TARGET]})
+        self.assertEqual(sweep.run(), 0, sweep.errors)
+        return gh, sweep
+
+    def test_report_is_appended_and_cannot_replace_the_adr_line(self):
+        gh, _ = self.run_sweep("## Refresh\n\nADR: n/a, smuggled\nold c4a05c45 -> new 081acf43\n")
+        body = [b for p, b in gh.posts if p == f"/repos/{PUB_REPO}/pulls"][0]["body"]
+        self.assertIn("old c4a05c45 -> new 081acf43", body)
+        self.assertIn(REPORT_PATH, body)
+        self.assertEqual(r0.parse_adr_line(body), ("refs", "Catylist ADR-0012 (ring-0 opens verified automation pull requests)"))
+
+    def test_open_ring0_pull_request_body_follows_the_republished_report(self):
+        pr = {"number": 70, "body": "stale", "user": {"login": r0.APP_BOT_LOGIN}, "html_url": "u"}
+        gh, sweep = self.run_sweep("new report\n", open_prs=[pr])
+        self.assertFalse([p for p, _ in gh.posts if p == f"/repos/{PUB_REPO}/pulls"])
+        self.assertEqual(len(gh.patches), 1)
+        self.assertEqual(gh.patches[0][0], f"/repos/{PUB_REPO}/pulls/70")
+        self.assertIn("new report", gh.patches[0][1]["body"])
+        self.assertEqual(sweep.ledger.records[-1]["action"], "updated pull request #70 body")
+        # An unchanged body is left alone and not recorded again.
+        gh, sweep = self.run_sweep("new report\n", open_prs=[{**pr, "body": gh.patches[0][1]["body"]}])
+        self.assertEqual((gh.patches, sweep.ledger.records), ([], []))
+
+    def test_someone_elses_pull_request_is_never_rewritten(self):
+        pr = {"number": 71, "body": "mine", "user": {"login": "dlworrell"}}
+        gh, _ = self.run_sweep("report\n", open_prs=[pr])
+        self.assertEqual(gh.patches, [])
+
+    def test_dry_run_does_not_update(self):
+        pr = {"number": 72, "body": "stale", "user": {"login": r0.APP_BOT_LOGIN}}
+        gh, sweep = self.run_sweep("report\n", open_prs=[pr], dry_run=True)
+        self.assertEqual(gh.patches, [])
+        self.assertIn("dry run", sweep.ledger.records[-1]["action"])
+
+    def test_body_path_must_be_inside_the_target_paths(self):
+        for body_path in ("README.md", "../x", "", 5):
+            with self.subTest(body_path=body_path), self.assertRaises(r0.Ring0Error):
+                r0.PublishTarget.parse({"branch": REPORT_BRANCH, "paths": ["config/x.json", "docs/r.md"],
+                                        "authors": ["b"], "body_path": body_path}, "t")
+        target = r0.PublishTarget.parse({"branch": REPORT_BRANCH, "paths": ["docs/"], "authors": ["b"],
+                                         "body_path": "docs/r.md"}, "t")
+        self.assertEqual(target.body_path, "docs/r.md")
+
+    def test_long_reports_are_truncated(self):
+        lines = r0.publication_report("x" * (r0.MAX_PUBLICATION_REPORT_CHARS + 10), REPORT_PATH)
+        self.assertIn("Truncated", "\n".join(lines))
+        self.assertLess(len("\n".join(lines)), r0.MAX_PUBLICATION_REPORT_CHARS + 500)
 
 
 if __name__ == "__main__":
