@@ -1,0 +1,29 @@
+{
+  "approval": {
+    "base": "dev-daily",
+    "merge_commit": "ca269055de4e3328ac7889c48d7c424b73238de2",
+    "merged_by": "dlworrell",
+    "pull_request": 217,
+    "url": "https://github.com/dlworrell/AEMS/pull/217"
+  },
+  "entries": {
+    "dlworrell/atarix#170": {
+      "approved_head": "c2e612676fddf96c086f4099a446be26645322af",
+      "at": "2026-12-04T08:28:30Z",
+      "detail": "release candidate opened by catylist-ring-0 (Catylist ADR-0017); all 17 checks passed",
+      "merge_commit": "5b1bbf954439e43dbf2f29a30a2432053757e85d",
+      "status": "merged"
+    }
+  },
+  "id": "ring0-wave-9-20261204",
+  "runs": [
+    {
+      "at": "2026-12-04T08:28:30Z",
+      "dry_run": false,
+      "statuses": [
+        "merged"
+      ]
+    }
+  ],
+  "schema": "aems.omnibus-result.v1"
+}
