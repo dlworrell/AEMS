@@ -14,6 +14,8 @@ Catylist ADR-0007 §2.3):
     aes_sec_003_corpus.py path   [--dest DIR]  print the corpus directory
     aes_sec_003_corpus.py pin    --from DIR    print digests of a local SecLists checkout (maintainer use)
 
+Pin refreshes and the unpinned canary are scripts/aes_sec_003_corpus_refresh.py.
+
 The default cache is ``$XDG_CACHE_HOME/aems/seclists/<commit>`` (or
 ``~/.cache/...``). Decision: docs/adr/AEMS-ADR-003-seclists-reference-corpus.md.
 """
@@ -38,6 +40,9 @@ from typing import Callable
 AEMS_ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = AEMS_ROOT / "config" / "aes-sec-003-seclists.json"
 ENVIRONMENT = "AES_SEC_003_CORPUS"
+# Set only by scripts/aes_sec_003_corpus_refresh.py, to run a test command
+# against a candidate manifest. Evidence runs use the committed manifest.
+MANIFEST_ENVIRONMENT = "AES_SEC_003_MANIFEST"
 PASS, VIOLATION, INDETERMINATE = 0, 1, 2
 MAX_FILE_BYTES = 8 * 1024 * 1024
 TIMEOUT_SECONDS = 60
@@ -117,7 +122,8 @@ def parse_manifest(data: object) -> Manifest:
     return Manifest(commit=commit, raw_base=raw_base, lists=tuple(entries))
 
 
-def load_manifest(path: Path = MANIFEST) -> Manifest:
+def load_manifest(path: Path | None = None) -> Manifest:
+    path = path or Path(os.environ.get(MANIFEST_ENVIRONMENT) or MANIFEST)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -222,7 +228,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", choices=("fetch", "verify", "path", "pin"))
     parser.add_argument("--dest", type=Path)
     parser.add_argument("--from", dest="source", type=Path)
-    parser.add_argument("--manifest", type=Path, default=MANIFEST)
+    parser.add_argument("--manifest", type=Path, help=f"default ${MANIFEST_ENVIRONMENT} or {MANIFEST.relative_to(AEMS_ROOT)}")
     args = parser.parse_args(argv)
     try:
         manifest = load_manifest(args.manifest)
