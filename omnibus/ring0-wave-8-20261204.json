@@ -1,0 +1,55 @@
+{
+  "approval": {
+    "base": "dev-daily",
+    "merge_commit": "7ab54c2c611a96276fe76e700c2cf6b0c60e5191",
+    "merged_by": "dlworrell",
+    "pull_request": 216,
+    "url": "https://github.com/dlworrell/AEMS/pull/216"
+  },
+  "entries": {
+    "dlworrell/AEMS#215": {
+      "approved_head": "eaf06b8537b8a2c471cd04ef852047769ea5c70f",
+      "at": "2026-12-04T05:10:01Z",
+      "detail": "release candidate opened by catylist-ring-0 (Catylist ADR-0017); all 31 checks passed",
+      "merge_commit": "52698e6f6313d03f7cac4001e7a317469c9f876a",
+      "status": "merged"
+    },
+    "dlworrell/AES#35": {
+      "approved_head": "e0b11b831d552cfd508960e53f41dd2193362c46",
+      "at": "2026-12-04T05:10:01Z",
+      "detail": "release candidate opened by catylist-ring-0 (Catylist ADR-0017); all 4 checks passed",
+      "merge_commit": "ebe5021f92bccd93d0514c5373ad730e7d414c18",
+      "status": "merged"
+    },
+    "dlworrell/atarix#165": {
+      "approved_head": "7e92fe5211b75e1f41c05771dcb238a544b7dced",
+      "at": "2026-12-04T05:10:01Z",
+      "detail": "merge state is 'unstable', not 'clean' (a required check, review or rule is unmet, or the branch is behind)",
+      "merge_commit": "",
+      "status": "refused"
+    },
+    "dlworrell/atarix#169": {
+      "approved_head": "784780756532dc0d6690b69709244c04ceaaa33e",
+      "at": "2026-12-04T05:10:01Z",
+      "detail": "promotion opened by catylist-ring-0 (Catylist ADR-0017); all 17 checks passed",
+      "merge_commit": "c2e612676fddf96c086f4099a446be26645322af",
+      "status": "merged"
+    }
+  },
+  "id": "ring0-wave-8-20261204",
+  "runs": [
+    {
+      "at": "2026-12-04T05:10:01Z",
+      "dry_run": false,
+      "statuses": [
+        "merged",
+        "merged",
+        "merged",
+        "refused",
+        "not-attempted",
+        "not-attempted"
+      ]
+    }
+  ],
+  "schema": "aems.omnibus-result.v1"
+}
