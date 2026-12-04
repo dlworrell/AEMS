@@ -1,0 +1,49 @@
+{
+  "schema": "aems.omnibus-manifest.v1",
+  "id": "ring0-wave-8-20261204",
+  "summary": "Release candidates first, then promotions, then automation, so no merge moves a later entry's approved head: AES and AEMS fitment to main; atarix dev-daily to fitment, then the atarix census and inventory automation; evo dev-daily to fitment last. Merging publishes no release",
+  "entries": [
+    {
+      "repository": "dlworrell/AES",
+      "pull_request": 35,
+      "base": "main",
+      "head_sha": "e0b11b831d552cfd508960e53f41dd2193362c46",
+      "title": "Release candidate from fitment (2026-12-03)"
+    },
+    {
+      "repository": "dlworrell/AEMS",
+      "pull_request": 215,
+      "base": "main",
+      "head_sha": "eaf06b8537b8a2c471cd04ef852047769ea5c70f",
+      "title": "Release candidate from fitment (2026-12-04)"
+    },
+    {
+      "repository": "dlworrell/atarix",
+      "pull_request": 169,
+      "base": "fitment",
+      "head_sha": "784780756532dc0d6690b69709244c04ceaaa33e",
+      "title": "Promote dev-daily to fitment (2026-12-04)"
+    },
+    {
+      "repository": "dlworrell/atarix",
+      "pull_request": 165,
+      "base": "dev-daily",
+      "head_sha": "7e92fe5211b75e1f41c05771dcb238a544b7dced",
+      "title": "audit(atarix): update document authority census"
+    },
+    {
+      "repository": "dlworrell/atarix",
+      "pull_request": 164,
+      "base": "dev-daily",
+      "head_sha": "6a98acb255b3c0484b5dcf55b4cf93e7ffea1d26",
+      "title": "chore: update Project Zero inventory"
+    },
+    {
+      "repository": "dlworrell/evo",
+      "pull_request": 244,
+      "base": "fitment",
+      "head_sha": "fbe5aeceeb9fdbcc4cc0196e081d555d92595b56",
+      "title": "Promote dev-daily to fitment (2026-12-04)"
+    }
+  ]
+}
