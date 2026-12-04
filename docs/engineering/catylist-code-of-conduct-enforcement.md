@@ -127,7 +127,11 @@ It opens one only when all of these hold:
 Anything else is recorded as a violation and reported in Catylist; the pull
 request is not opened. A target may set `base` (for example `dev-daily` once a repository
 adopts Catylist ADR-0013); the branch is then compared with, and the pull
-request opened into, that branch instead of the default branch. ring-0 never approves or merges these pull requests:
+request opened into, that branch instead of the default branch. A target may
+also set `body_path`, a generated report inside its `paths`: ring-0 appends it
+(at most 50,000 characters) to the pull request body after its own `ADR:` line,
+and updates that body when the workflow republishes the branch, but only for a
+pull request ring-0 opened itself. ring-0 never approves or merges these pull requests:
 the owner does. A repository needs only the App installed; it does not have
 to be in sweep coverage.
 

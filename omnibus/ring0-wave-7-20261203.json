@@ -1,0 +1,35 @@
+{
+  "schema": "aems.omnibus-manifest.v1",
+  "id": "ring0-wave-7-20261203",
+  "summary": "Release candidate first, then promotions, so no merge moves a later entry's approved head: code-noodling to main; AES, atarix and evo dev-daily to fitment, carrying the fixes for AES #27/#28, atarix #143/#144 (ADR-0018) and the evo tar advisories. AEMS is promoted in the next wave because merging this manifest moves AEMS dev-daily. Merging publishes no release",
+  "entries": [
+    {
+      "repository": "dlworrell/code-noodling",
+      "pull_request": 330,
+      "base": "main",
+      "head_sha": "8223de8dbca7eabec03f444c25fd86031b051ff5",
+      "title": "Release candidate from fitment (2026-12-03)"
+    },
+    {
+      "repository": "dlworrell/AES",
+      "pull_request": 34,
+      "base": "fitment",
+      "head_sha": "f362614e2305626114a49565021a5f0ebd863dc8",
+      "title": "Promote dev-daily to fitment (2026-12-03)"
+    },
+    {
+      "repository": "dlworrell/atarix",
+      "pull_request": 161,
+      "base": "fitment",
+      "head_sha": "6027d8f24eef4844ad6527dda64b4b7f70337c91",
+      "title": "Promote dev-daily to fitment (2026-12-03)"
+    },
+    {
+      "repository": "dlworrell/evo",
+      "pull_request": 235,
+      "base": "fitment",
+      "head_sha": "4831868fe7cc9dfe55ce4f078f7157d2ee192a10",
+      "title": "Promote dev-daily to fitment (2026-12-03)"
+    }
+  ]
+}

@@ -995,6 +995,7 @@ class PublishTarget:
     paths: tuple[str, ...]
     authors: tuple[str, ...]
     base: str | None = None  # None: the default branch; "dev-daily" once a repository adopts Catylist ADR-0013
+    body_path: str | None = None  # a generated report, inside paths, appended to the pull request body
 
     @classmethod
     def parse(cls, value: Any, where: str) -> "PublishTarget":
@@ -1013,7 +1014,12 @@ class PublishTarget:
         if base is not None and (not isinstance(base, str) or not re.fullmatch(r"[A-Za-z0-9._/-]+", base)
                                  or ".." in base or base.startswith("automation/")):
             raise Ring0Error(f"{where}: {branch} has an invalid base {base!r}")
-        return cls(branch, tuple(paths), tuple(a.lower() for a in authors), base)
+        body_path = value.get("body_path")
+        target = cls(branch, tuple(paths), tuple(a.lower() for a in authors), base, body_path)
+        if body_path is not None and (not isinstance(body_path, str) or not body_path or ".." in body_path
+                                      or body_path.startswith("/") or not target.covers(body_path)):
+            raise Ring0Error(f"{where}: {branch} body_path {body_path!r} must be a file inside its paths")
+        return target
 
     def covers(self, filename: str) -> bool:
         return any(filename == p or filename.startswith(p.rstrip("/") + "/") for p in self.paths)
@@ -1047,9 +1053,29 @@ def publication_refusal(target: PublishTarget, compare: dict[str, Any]) -> str |
     return None
 
 
-def publication_body(target: PublishTarget, owner: str, commit: dict[str, Any], files: int) -> str:
+MAX_PUBLICATION_REPORT_CHARS = 50_000  # GitHub caps a pull request body at 65,536 characters
+
+
+def publication_report(text: str | None, path: str) -> list[str]:
+    """The generated report from ``body_path``, quoted as data under a fixed heading.
+
+    Lines that would read as an ``ADR:`` line are indented so that the body's
+    own ADR line stays the one ring-0 and reviewers read (Code, Law 1).
+    """
+    if text is None:
+        return ["", "---", "", f"The generated report `{path}` was not found on the branch."]
+    report = text.strip()
+    if len(report) > MAX_PUBLICATION_REPORT_CHARS:
+        report = report[:MAX_PUBLICATION_REPORT_CHARS] + f"\n\n(Truncated; read `{path}` on the branch.)"
+    lines = ["  " + line if ADR_LINE_PATTERN.match(line) else line for line in report.splitlines()]
+    return ["", "---", "", f"Generated report (`{path}`, as committed on the branch):", "", *lines]
+
+
+def publication_body(target: PublishTarget, owner: str, commit: dict[str, Any], files: int,
+                     report: str | None = None) -> str:
     sha = commit.get("sha", "")
     author = (commit.get("author") or {}).get("login", "")
+    extra = publication_report(report, target.body_path) if target.body_path else []
     return "\n".join([
         f"ring-0 opened this pull request for the workflow-generated branch `{target.branch}`.",
         "",
@@ -1059,6 +1085,7 @@ def publication_body(target: PublishTarget, owner: str, commit: dict[str, Any], 
         f"ring-0 only opens it; it never approves or merges. @{owner} reviews and merges.",
         "",
         f"ADR: {PUBLICATION_ADR} (ring-0 opens verified automation pull requests)",
+        *extra,
     ])
 
 
@@ -1237,10 +1264,14 @@ class Sweep:
                 continue  # already merged, or nothing generated
             existing = self.gh.get_all(
                 f"/repos/{repository}/pulls?state=open&head={owner}:{target.branch}&base={base}&per_page=10")
-            if existing:
+            if existing and not target.body_path:
                 continue
             refusal = publication_refusal(target, compare)
             commit = (compare.get("commits") or [{}])[-1]
+            if existing:
+                if not refusal:
+                    self.refresh_publication_body(repository, owner, target, compare, commit, existing[0])
+                continue
             ref = f"{target.branch}@{str(commit.get('sha', ''))[:12]}"
             url = compare.get("html_url", f"https://github.com/{repository}/tree/{target.branch}")
             key = f"{repository}#publish:{target.branch}:{commit.get('sha', '')}"
@@ -1254,7 +1285,8 @@ class Sweep:
                 self.report_violation(key, record, findings)
                 continue
             message = (commit.get("commit") or {}).get("message") or target.branch
-            body = publication_body(target, owner, commit, len(compare.get("files") or []))
+            body = publication_body(target, owner, commit, len(compare.get("files") or []),
+                                    self.publication_text(repository, target, commit))
             action = "would open a pull request (dry run)"
             if not self.dry_run:
                 opened = self.gh.post(f"/repos/{repository}/pulls", {
@@ -1263,6 +1295,31 @@ class Sweep:
                 action = f"opened pull request #{(opened or {}).get('number', '?')}"
             self.record(repository=repository, kind="automation_publication", ref=ref, url=url, author=author,
                         trusted=False, body=body, outcome=PASS, findings=[], action=action)
+
+    def publication_text(self, repository: str, target: PublishTarget, commit: dict[str, Any]) -> str | None:
+        if not target.body_path or not commit.get("sha"):
+            return None
+        return self.file_text(repository, target.body_path, commit["sha"])
+
+    def refresh_publication_body(self, repository: str, owner: str, target: PublishTarget,
+                                 compare: dict[str, Any], commit: dict[str, Any], pr: dict[str, Any]) -> None:
+        """Keep the report in a pull request ring-0 opened current with its republished branch."""
+        if ((pr.get("user") or {}).get("login") or "").lower() != APP_BOT_LOGIN:
+            return  # never rewrite a pull request someone else opened
+        body = publication_body(target, owner, commit, len(compare.get("files") or []),
+                                self.publication_text(repository, target, commit))
+        if (pr.get("body") or "") == body:
+            return
+        number = pr.get("number")
+        action = f"would update pull request #{number} body (dry run)"
+        if not self.dry_run:
+            self.gh.patch(f"/repos/{repository}/pulls/{number}", {"body": body})
+            action = f"updated pull request #{number} body"
+        sha = str(commit.get("sha", ""))
+        self.record(repository=repository, kind="automation_publication", ref=f"{target.branch}@{sha[:12]}",
+                    url=pr.get("html_url") or compare.get("html_url", ""),
+                    author=(commit.get("author") or {}).get("login", ""), trusted=False, body=body,
+                    outcome=PASS, findings=[], action=action)
 
     # -- pull requests ---------------------------------------------------
 

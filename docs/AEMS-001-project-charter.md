@@ -1,6 +1,6 @@
 # AEMS-001 – Project Charter
 
-Status: Draft
+Status: Adopted
 
 ## Purpose
 

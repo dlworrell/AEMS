@@ -1,0 +1,130 @@
+name: AES-SEC-003 repository security checks
+description: >-
+  Fetch the pinned SecLists reference corpus, scan what a change adds (or the
+  tracked tree) for secrets, weak credentials and sensitive files, and lint the
+  repository's GitHub Actions workflows. Reports pass, violation or
+  indeterminate for each check.
+
+inputs:
+  scan-root:
+    description: Governed repository checkout to scan.
+    required: false
+    default: "."
+  repository:
+    description: Repository name recorded in evidence; defaults to GITHUB_REPOSITORY.
+    required: false
+    default: ""
+  base:
+    description: >-
+      Diff base commit (pull request base or push "before"). Empty, all-zero or
+      unknown bases fall back to a full tracked-tree scan.
+    required: false
+    default: ""
+  head:
+    description: Diff head revision.
+    required: false
+    default: "HEAD"
+  waivers:
+    description: Waiver file relative to scan-root; defaults to docs/engineering/AES-SEC-003-waivers.json.
+    required: false
+    default: ""
+  mode:
+    description: >-
+      "report-only" (default) never fails the step; "enforce" fails on any
+      violation or indeterminate outcome. AES-SEC-003 is adopted (Catylist
+      ADR-0018); use enforce only after the owner approves the repository's
+      transition.
+    required: false
+    default: "report-only"
+  output-directory:
+    description: Directory for JSON and Markdown evidence.
+    required: false
+    default: "build/aems/aes-sec-003"
+
+outputs:
+  outcome:
+    description: Worst outcome across the checks (pass, violation or indeterminate).
+    value: ${{ steps.checks.outputs.outcome }}
+
+runs:
+  using: composite
+  steps:
+    - name: Run AES-SEC-003 checks
+      id: checks
+      shell: bash
+      env:
+        AEMS_SCAN_ROOT: ${{ inputs.scan-root }}
+        AEMS_REPOSITORY: ${{ inputs.repository }}
+        AEMS_BASE: ${{ inputs.base }}
+        AEMS_HEAD: ${{ inputs.head }}
+        AEMS_WAIVERS: ${{ inputs.waivers }}
+        AEMS_MODE: ${{ inputs.mode }}
+        AEMS_OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
+      run: |
+        # GitHub runs `shell: bash` with -e; each check's exit status is
+        # recorded explicitly instead, so -e stays off for this step.
+        set +e -uo pipefail
+        scripts="$GITHUB_ACTION_PATH/../../../scripts"
+        case "$AEMS_MODE" in
+          report-only|enforce) ;;
+          *) echo "::error title=AES-SEC-003::mode must be report-only or enforce"; exit 2 ;;
+        esac
+        repository="${AEMS_REPOSITORY:-$GITHUB_REPOSITORY}"
+        out="$AEMS_OUTPUT_DIRECTORY"
+        mkdir -p "$out"
+        export AES_SEC_003_CORPUS="${RUNNER_TEMP:-/tmp}/aems-aes-sec-003-corpus"
+        outcome_of() { case "$1" in 0) echo pass ;; 1) echo violation ;; *) echo indeterminate ;; esac; }
+        worst=0
+        record() {
+          local label=$1 status=$2 outcome
+          outcome=$(outcome_of "$status")
+          printf -- '- **%s**: %s (exit %s, mode %s)\n' "$label" "$outcome" "$status" "$AEMS_MODE" | tee -a "$out/outcomes.md"
+          if (( status > 1 )); then status=2; fi
+          if (( status > worst )); then worst=$status; fi
+          return 0
+        }
+
+        python3 "$scripts/aes_sec_003_corpus.py" fetch
+        record corpus $?
+
+        scan_args=("$AEMS_SCAN_ROOT" --repo-name "$repository")
+        if [[ -n "$AEMS_WAIVERS" ]]; then
+          scan_args+=(--waivers "$AEMS_SCAN_ROOT/$AEMS_WAIVERS")
+        fi
+        if [[ "$AEMS_BASE" =~ ^[0-9a-f]{40}$ && ! "$AEMS_BASE" =~ ^0+$ ]] \
+            && git -C "$AEMS_SCAN_ROOT" cat-file -e "${AEMS_BASE}^{commit}" 2>/dev/null; then
+          scan_args+=(--base "$AEMS_BASE" --head "$AEMS_HEAD")
+          label="commit scan"
+        else
+          scan_args+=(--tree)
+          label="tree scan"
+        fi
+        python3 "$scripts/aes_sec_003_commit_scan.py" "${scan_args[@]}" --format json > "$out/commit-scan.json"
+        status=$?
+        python3 "$scripts/aes_sec_003_commit_scan.py" "${scan_args[@]}" --format markdown > "$out/commit-scan.md"
+        python3 "$scripts/aes_sec_003_commit_scan.py" "${scan_args[@]}" --format github --report-only
+        record "$label" "$status"
+
+        lint_args=("$AEMS_SCAN_ROOT" --repo-name "$repository")
+        python3 "$scripts/aes_sec_003_workflow_lint.py" "${lint_args[@]}" --format json > "$out/workflow-lint.json"
+        status=$?
+        python3 "$scripts/aes_sec_003_workflow_lint.py" "${lint_args[@]}" --format markdown > "$out/workflow-lint.md"
+        python3 "$scripts/aes_sec_003_workflow_lint.py" "${lint_args[@]}" --format github --report-only
+        record "workflow lint" "$status"
+
+        overall=$(outcome_of "$worst")
+        echo "outcome=$overall" >> "$GITHUB_OUTPUT"
+        if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+          {
+            printf '## AES-SEC-003: %s (%s)\n\n' "$overall" "$AEMS_MODE"
+            cat "$out/outcomes.md"
+            printf '\n'
+            cat "$out/commit-scan.md"
+            printf '\n'
+            cat "$out/workflow-lint.md"
+          } >> "$GITHUB_STEP_SUMMARY"
+        fi
+        if [[ "$AEMS_MODE" == enforce ]]; then
+          exit "$worst"
+        fi
+        exit 0
