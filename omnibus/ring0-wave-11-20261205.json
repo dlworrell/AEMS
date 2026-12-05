@@ -1,0 +1,14 @@
+{
+  "schema": "aems.omnibus-manifest.v1",
+  "id": "ring0-wave-11-20261205",
+  "summary": "Release evo fitment to main: CodeQL and SecLists fixes, third-party lockfiles, REA release watch, REA engines CI, vendored engines, sandbox race fix.",
+  "entries": [
+    {
+      "repository": "dlworrell/evo",
+      "pull_request": 228,
+      "base": "main",
+      "head_sha": "b7472d62fe7f15939c52956009b3d85ae6d0245e",
+      "title": "Release candidate from fitment (2026-12-03)"
+    }
+  ]
+}
