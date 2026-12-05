@@ -36,7 +36,7 @@ import urllib.parse
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ring0_sweep import LEDGER_BRANCH, Client, GitHubClient, GitHubError, decode_content  # noqa: E402
+from ring0_sweep import LEDGER_BRANCH, Client, commit_check_runs, GitHubClient, GitHubError, decode_content  # noqa: E402
 from pipeline_board import DAILY, FITMENT, BoardError, load_repositories  # noqa: E402
 
 GATE_SCHEMA = "aems.ring0-gate.v1"
@@ -45,9 +45,8 @@ DEFAULT_MAX_AGE_HOURS = 6.0
 
 
 def _checks(gh: Client, repo: str, sha: str) -> list[list[str]]:
-    payload = gh.get(f"/repos/{repo}/commits/{sha}/check-runs?per_page=100") or {}
     runs = [[r.get("name", ""), r.get("status", ""), r.get("conclusion") or ""]
-            for r in payload.get("check_runs", []) if r.get("name") not in OWN_CHECKS]
+            for r in commit_check_runs(gh, repo, sha) if r.get("name") not in OWN_CHECKS]
     return sorted(runs)
 
 

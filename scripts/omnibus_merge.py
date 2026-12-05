@@ -40,6 +40,7 @@ import urllib.parse
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from ring0_sweep import (  # noqa: E402  (shared GitHub I/O)
+    commit_check_runs,
     APP_SLUG,
     FULL_NAME_PATTERN,
     LEDGER_BRANCH,
@@ -453,7 +454,7 @@ class Executor:
         if state != "clean":
             return Outcome(entry, "refused", f"merge state is {state!r}, not 'clean' (a required check, review "
                                              "or rule is unmet, or the branch is behind)")
-        runs = (self.gh.get(f"/repos/{entry.repository}/commits/{head}/check-runs?per_page=100") or {}).get("check_runs", [])
+        runs = commit_check_runs(self.gh, entry.repository, head)
         passed, detail = checks_outcome(runs)
         if not passed:
             return Outcome(entry, "refused", detail)

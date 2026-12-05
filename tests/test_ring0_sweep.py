@@ -879,5 +879,46 @@ class PublicationReportTests(unittest.TestCase):
         self.assertLess(len("\n".join(lines)), r0.MAX_PUBLICATION_REPORT_CHARS + 500)
 
 
+class CommitCheckRunsTests(unittest.TestCase):
+    """A commit can carry more check runs than one API page holds."""
+
+    class Paged:
+        def __init__(self, total: int):
+            self.total = total
+            self.paths: list[str] = []
+
+        def get(self, path):
+            self.paths.append(path)
+            page = int(path.rsplit("page=", 1)[1])
+            start = (page - 1) * 100
+            runs = [{"name": f"c{i}", "status": "completed", "conclusion": "success"}
+                    for i in range(start, min(start + 100, self.total))]
+            if self.total > 100:
+                runs[-1:] = [{"name": "late", "status": "in_progress", "conclusion": None}] if page == 2 else runs[-1:]
+            return {"total_count": self.total, "check_runs": runs}
+
+    def test_reads_every_page(self):
+        gh = self.Paged(160)
+        runs = r0.commit_check_runs(gh, "o/r", "a" * 40)
+        self.assertEqual(len(runs), 160)
+        self.assertEqual(len(gh.paths), 2)
+        self.assertIn("late", [r["name"] for r in runs])
+
+    def test_single_page_stops(self):
+        gh = self.Paged(30)
+        self.assertEqual(len(r0.commit_check_runs(gh, "o/r", "a" * 40)), 30)
+        self.assertEqual(len(gh.paths), 1)
+
+    def test_payload_without_total_is_one_page(self):
+        class Bare:
+            def get(self, path):
+                return {"check_runs": [{"name": "x"}]}
+        self.assertEqual(len(r0.commit_check_runs(Bare(), "o/r", "a" * 40)), 1)
+
+    def test_refuses_partial_read(self):
+        with self.assertRaises(r0.GitHubError):
+            r0.commit_check_runs(self.Paged(5000), "o/r", "a" * 40, max_pages=2)
+
+
 if __name__ == "__main__":
     unittest.main()
