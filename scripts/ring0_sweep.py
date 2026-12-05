@@ -776,6 +776,25 @@ def _next_link(header: str | None) -> str | None:
     return None
 
 
+def commit_check_runs(gh: "Client", repository: str, sha: str, max_pages: int = 20) -> list[dict[str, Any]]:
+    """Every check run on a commit, across pages.
+
+    One page holds at most 100 runs. A commit tested by both a push and a pull
+    request run can carry more, so reading only the first page would miss
+    pending or failing checks and report a gate as green. Stops once
+    ``total_count`` runs are read (a payload without it counts as complete).
+    """
+    runs: list[dict[str, Any]] = []
+    for page in range(1, max_pages + 1):
+        payload = gh.get(f"/repos/{repository}/commits/{sha}/check-runs?per_page=100&page={page}") or {}
+        batch = payload.get("check_runs", [])
+        runs.extend(batch)
+        total = payload.get("total_count", len(runs))
+        if not batch or len(runs) >= total:
+            return runs
+    raise GitHubError(0, f"{repository}@{sha[:12]}: more than {max_pages * 100} check runs; refusing a partial read")
+
+
 class Client(Protocol):
     def get(self, path: str) -> Any: ...
     def get_all(self, path: str, limit: int = 1000) -> list[Any]: ...

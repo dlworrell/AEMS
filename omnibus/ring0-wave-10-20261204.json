@@ -1,0 +1,14 @@
+{
+  "schema": "aems.omnibus-manifest.v1",
+  "id": "ring0-wave-10-20261204",
+  "summary": "Promote evo dev-daily to fitment (CodeQL, lockfile, release-watch and engines work).",
+  "entries": [
+    {
+      "repository": "dlworrell/evo",
+      "pull_request": 244,
+      "base": "fitment",
+      "head_sha": "20767c4d4021fe1824da3adb001d3ec15faf25e5",
+      "title": "Promote dev-daily to fitment (2026-12-04)"
+    }
+  ]
+}
