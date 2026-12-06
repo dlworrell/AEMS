@@ -1,0 +1,14 @@
+{
+  "schema": "aems.omnibus-manifest.v1",
+  "id": "ring0-wave-9-20261204",
+  "summary": "Release atarix fitment to main (2026-12-04 release candidate).",
+  "entries": [
+    {
+      "repository": "dlworrell/atarix",
+      "pull_request": 170,
+      "base": "main",
+      "head_sha": "c2e612676fddf96c086f4099a446be26645322af",
+      "title": "Release candidate from fitment (2026-12-04)"
+    }
+  ]
+}
