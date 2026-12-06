@@ -1,0 +1,14 @@
+{
+  "schema": "aems.omnibus-manifest.v1",
+  "id": "ring0-wave-12-20261206",
+  "summary": "Promote evo dev-daily to fitment: harness-timeout blame fix, rea_engines docs, SecLists and release-guard tests, tar override notes, evidence-command tests, CLI interrupt diagnostics, Dependabot exclusion for rea/third_party.",
+  "entries": [
+    {
+      "repository": "dlworrell/evo",
+      "pull_request": 267,
+      "base": "fitment",
+      "head_sha": "a6254b07c1597e739d098f4f94286d66390f149f",
+      "title": "Promote dev-daily to fitment (2026-12-06)"
+    }
+  ]
+}
