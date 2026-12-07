@@ -415,6 +415,7 @@
     "dlworrell/openCUDA:fitment:d0db5d5c0847f300801b9d3587099a5ad29d803a": "failure:Not ready for release:478b9f9635b7",
     "dlworrell/repo_templates:fitment/source:1e95dc23f18897c61af18bb8c874055d6de43342": "success:fitment \u2192 main is the ADR-0013 promotion path:98354da9ce4b",
     "dlworrell/repo_templates:fitment/source:3ee8e00caf42cef8d36a0dd8153c9ccbe510821d": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:1da655648430",
+    "dlworrell/repo_templates:fitment/source:8bc2936099304631dda968eafa33d35799d1b9ed": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:0f950faab644",
     "dlworrell/repo_templates:fitment/source:8c418ec6fbd14b7179474c8fbe1862c0956a6731": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:fea35337eccd",
     "dlworrell/repo_templates:fitment/source:a5e2130ffa8abe9c7c7ea68cec15e0914215ede7": "success:fitment \u2192 main is the ADR-0013 promotion path:0639ff0d888c",
     "dlworrell/repo_templates:fitment/source:b589b165795e1b4872e8fa67c856fac6fcd163f7": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:9b7550797af6",
