@@ -516,6 +516,159 @@ class WorkflowLintCliExitCodeTests(unittest.TestCase):
         self.assertEqual({(f["severity"], f["rule"]) for f in report["findings"]}, {("violation", "unpinned-action")})
 
 
+ACTION_STUB = """import json, os, sys
+from pathlib import Path
+name = Path(sys.argv[0]).stem
+with open(os.environ["STUB_LOG"], "a", encoding="utf-8") as log:
+    log.write(json.dumps([name, sys.argv[1:], os.environ.get("AES_SEC_003_CORPUS")]) + "\\n")
+if "--report-only" in sys.argv:
+    sys.exit(0)
+print(name + " report")
+sys.exit(json.loads(os.environ["STUB_EXITS"]).get(name, 0))
+"""
+CHECK_SCRIPTS = ("aes_sec_003_corpus", "aes_sec_003_commit_scan", "aes_sec_003_workflow_lint")
+
+
+class CompositeActionTests(unittest.TestCase):
+    """The composite action's step script, run as GitHub runs ``shell: bash`` (``-eo pipefail``).
+
+    The three check scripts are stubs with chosen exit codes, so each case isolates the action's own
+    logic: a failing check never aborts the step, unusable bases fall back to a tree scan, an invalid
+    mode is refused, and enforce exits with the worst status.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        document = lint.load_workflow((ROOT / ".github/actions/aes-sec-003/action.yml").read_text(encoding="utf-8"))
+        cls.script = document["runs"]["steps"][0]["run"]
+        cls.inputs = document["runs"]["steps"][0]["env"]
+
+    def setUp(self):
+        self._dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._dir.cleanup)
+        self.root = Path(self._dir.name)
+        action = self.root / "aems" / ".github" / "actions" / "aes-sec-003"
+        action.mkdir(parents=True)
+        self.action_path = action
+        (self.root / "aems" / "scripts").mkdir()
+        for name in CHECK_SCRIPTS:
+            (self.root / "aems" / "scripts" / f"{name}.py").write_text(ACTION_STUB, encoding="utf-8")
+        self.repo = new_repository(self.root / "repo")
+        (self.repo / "a.txt").write_text("a\n", encoding="utf-8")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "a")
+        self.head = git(self.repo, "rev-parse", "HEAD")
+        self.runs = 0
+
+    def run_step(self, mode="report-only", base="", exits=None, waivers="", repository="", script=None):
+        """Run the step; return (exit status, stdout, outcomes.md lines, GITHUB_OUTPUT text, stub calls)."""
+        self.runs += 1
+        work = self.root / f"run{self.runs}"
+        work.mkdir()
+        step = work / "step.sh"
+        step.write_text(script if script is not None else self.script, encoding="utf-8")
+        env = {
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(work),
+            "GITHUB_ACTION_PATH": str(self.action_path), "GITHUB_OUTPUT": str(work / "github-output"),
+            "GITHUB_STEP_SUMMARY": str(work / "summary.md"), "GITHUB_REPOSITORY": "dlworrell/demo",
+            "RUNNER_TEMP": str(work), "STUB_LOG": str(work / "calls.jsonl"), "STUB_EXITS": json.dumps(exits or {}),
+            "AEMS_SCAN_ROOT": str(self.repo), "AEMS_REPOSITORY": repository, "AEMS_BASE": base,
+            "AEMS_HEAD": "HEAD", "AEMS_WAIVERS": waivers, "AEMS_MODE": mode, "AEMS_OUTPUT_DIRECTORY": str(work / "out"),
+        }
+        process = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", str(step)], cwd=work, env=env,
+                                 capture_output=True, text=True, timeout=120)
+        outcomes = work / "out" / "outcomes.md"
+        output = work / "github-output"
+        calls = work / "calls.jsonl"
+        self.summary = (work / "summary.md").read_text(encoding="utf-8") if (work / "summary.md").exists() else ""
+        return (process.returncode, process.stdout,
+                outcomes.read_text(encoding="utf-8").splitlines() if outcomes.exists() else [],
+                output.read_text(encoding="utf-8") if output.exists() else "",
+                [json.loads(line) for line in calls.read_text(encoding="utf-8").splitlines()] if calls.exists() else [])
+
+    def test_step_reads_every_input_it_declares(self):
+        self.assertEqual(set(self.inputs), {"AEMS_SCAN_ROOT", "AEMS_REPOSITORY", "AEMS_BASE", "AEMS_HEAD",
+                                            "AEMS_WAIVERS", "AEMS_MODE", "AEMS_OUTPUT_DIRECTORY"})
+
+    def test_failing_checks_do_not_abort_the_step_under_bash_e(self):
+        code, _, outcomes, output, calls = self.run_step(exits={"aes_sec_003_commit_scan": 1,
+                                                                "aes_sec_003_workflow_lint": 2})
+        self.assertEqual(code, 0)
+        self.assertEqual(outcomes, ["- **corpus**: pass (exit 0, mode report-only)",
+                                    "- **tree scan**: violation (exit 1, mode report-only)",
+                                    "- **workflow lint**: indeterminate (exit 2, mode report-only)"])
+        self.assertEqual(output, "outcome=indeterminate\n")
+        self.assertEqual([c[0] for c in calls], ["aes_sec_003_corpus"] + ["aes_sec_003_commit_scan"] * 3
+                         + ["aes_sec_003_workflow_lint"] * 3)
+        self.assertEqual({c[2] for c in calls}, {str(self.root / f"run{self.runs}" / "aems-aes-sec-003-corpus")})
+        self.assertTrue(self.summary.startswith("## AES-SEC-003: indeterminate (report-only)\n"))
+        # Control: without the step's `set +e`, the first failing check would abort it (the bug fixed).
+        code, _, outcomes, output, calls = self.run_step(
+            exits={"aes_sec_003_commit_scan": 1}, script=self.script.replace("set +e -uo pipefail", "set -uo pipefail"))
+        self.assertNotEqual(code, 0)
+        self.assertEqual((len(outcomes), output), (1, ""))
+        self.assertNotIn("aes_sec_003_workflow_lint", [c[0] for c in calls])
+
+    def test_failed_corpus_fetch_is_recorded_and_the_checks_still_run(self):
+        code, _, outcomes, output, calls = self.run_step(exits={"aes_sec_003_corpus": 2})
+        self.assertEqual(code, 0)
+        self.assertEqual(outcomes[0], "- **corpus**: indeterminate (exit 2, mode report-only)")
+        self.assertEqual(len(outcomes), 3)
+        self.assertEqual(output, "outcome=indeterminate\n")
+
+    def test_unusable_bases_fall_back_to_a_tree_scan(self):
+        cases = {"empty": "", "all zero": "0" * 40, "unknown commit": "f" * 40, "not a SHA": "main",
+                 "short SHA": self.head[:12]}
+        for label, base in cases.items():
+            with self.subTest(label):
+                code, _, outcomes, _, calls = self.run_step(base=base)
+                self.assertEqual(code, 0)
+                self.assertEqual(outcomes[1], "- **tree scan**: pass (exit 0, mode report-only)")
+                scans = [c[1] for c in calls if c[0] == "aes_sec_003_commit_scan"]
+                self.assertTrue(all("--tree" in a and "--base" not in a for a in scans), scans)
+        code, _, outcomes, _, calls = self.run_step(base=self.head)
+        self.assertEqual(outcomes[1], "- **commit scan**: pass (exit 0, mode report-only)")
+        scan_args = [c[1] for c in calls if c[0] == "aes_sec_003_commit_scan"][0]
+        self.assertEqual(scan_args, [str(self.repo), "--repo-name", "dlworrell/demo", "--base", self.head,
+                                     "--head", "HEAD", "--format", "json"])
+
+    def test_invalid_mode_is_refused_before_any_check(self):
+        for mode in ("enforcing", "", "Enforce"):
+            with self.subTest(mode=mode):
+                code, stdout, outcomes, output, calls = self.run_step(mode=mode)
+                self.assertEqual(code, 2)
+                self.assertIn("::error title=AES-SEC-003::mode must be report-only or enforce", stdout)
+                self.assertEqual((outcomes, output, calls), ([], "", []))
+
+    def test_enforce_exits_with_the_worst_status(self):
+        cases = [
+            ({}, 0, "pass"),
+            ({"aes_sec_003_commit_scan": 1}, 1, "violation"),
+            ({"aes_sec_003_workflow_lint": 2}, 2, "indeterminate"),
+            ({"aes_sec_003_commit_scan": 1, "aes_sec_003_workflow_lint": 2}, 2, "indeterminate"),
+            ({"aes_sec_003_corpus": 3}, 2, "indeterminate"),  # any status above 1 counts as 2
+        ]
+        for exits, expected, outcome in cases:
+            with self.subTest(exits=exits):
+                code, _, outcomes, output, _ = self.run_step(mode="enforce", exits=exits)
+                self.assertEqual(code, expected)
+                self.assertEqual(output, f"outcome={outcome}\n")
+                self.assertEqual(len(outcomes), 3)
+                self.assertTrue(all(line.endswith(", mode enforce)") for line in outcomes))
+                code, _, _, output, _ = self.run_step(mode="report-only", exits=exits)
+                self.assertEqual((code, output), (0, f"outcome={outcome}\n"))
+        self.assertIn("- **corpus**: indeterminate (exit 3, mode enforce)", self.run_step("enforce", exits={
+            "aes_sec_003_corpus": 3})[2])
+
+    def test_waivers_and_repository_name_reach_the_commit_scan(self):
+        _, _, _, _, calls = self.run_step(waivers="docs/w.json", repository="dlworrell/other")
+        scan_args = [c[1] for c in calls if c[0] == "aes_sec_003_commit_scan"][0]
+        self.assertEqual(scan_args, [str(self.repo), "--repo-name", "dlworrell/other", "--waivers",
+                                     f"{self.repo}/docs/w.json", "--tree", "--format", "json"])
+        lint_args = [c[1] for c in calls if c[0] == "aes_sec_003_workflow_lint"][0]
+        self.assertEqual(lint_args, [str(self.repo), "--repo-name", "dlworrell/other", "--format", "json"])
+
+
 class AemsBaselineTests(unittest.TestCase):
     def test_aems_workflows_have_no_violations(self):
         outcome, count, findings = lint.lint_repository(ROOT)
