@@ -459,6 +459,31 @@ class OwnIssueLifecycleTests(_Case):
         self.assertEqual(self.run_audit(gh, "--dry-run")[0], 0)
 
 
+class ReportOutputTests(_Case):
+    """--output writes the rendered report; the workflow copies that file into the job summary."""
+
+    def test_output_file_holds_the_rendered_report(self):
+        for label, mutate in (("clean", lambda g: None),
+                              ("drift", lambda g: g.meta.update(allow_squash_merge=True)),
+                              ("unverified", lambda g: g.meta.pop("allow_rebase_merge"))):
+            gh = FakeGitHub()
+            mutate(gh)
+            with self.subTest(label):
+                code, out, _, _ = self.run_audit(gh, "--dry-run")
+                report = self.report.read_text(encoding="utf-8")
+                self.assertTrue(report.startswith(audit.ISSUE_MARKER + "\n# Ruleset drift audit\n"))
+                self.assertIn(f"**Outcome: {label}.**", report)
+                self.assertEqual(out, report + "\n")  # print() adds one newline; nothing else differs
+
+    def test_output_is_optional(self):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = audit.main(["--fitment-config", str(self.fitment), "--required-checks", str(self.required),
+                               "--dry-run"], reader=FakeGitHub(), writer=FakeGitHub())
+        self.assertEqual((code, err.getvalue()), (0, ""))
+        self.assertFalse(self.report.exists())
+
+
 class RepositoryFilterTests(_Case):
     """A --repos run audits part of the inventory, so it never touches the issue."""
 
@@ -484,6 +509,35 @@ class RepositoryFilterTests(_Case):
                 self.assertEqual(code, 1)
                 self.assertIn("issue skipped", out)
                 self.assertEqual((gh.posts, gh.patches), ([], []))
+
+    def add_second_public_repository(self, gh):
+        """A second protected public repository, with drift: auditing it would change the outcome."""
+        other = "dlworrell/other"
+        gh.inventory["repositories"].append({"full_name": other, "default_branch_policy": "protected"})
+        real_get, real_get_all = gh.get, gh.get_all
+        drifted = dict(gh.meta, allow_rebase_merge=True)
+        gh.get = lambda p: (gh.requests.append(p), drifted)[1] if p == f"/repos/{other}" else real_get(p)
+        gh.get_all = lambda p, limit=1000: (gh.requests.append(p), gh.rulesets if "/rulesets?" in p
+                                            else gh.rules["main"])[1] if other in p else real_get_all(p, limit)
+        return other
+
+    def test_filter_selects_one_of_two_protected_repositories_case_insensitively(self):
+        gh = FakeGitHub()
+        other = self.add_second_public_repository(gh)
+        code, out, _, _ = self.run_audit(gh, "--dry-run", "--repos", " DLWORRELL/Demo ,")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.result_json()["repositories"], 1)
+        self.assertFalse([r for r in gh.requests if other in r])  # the unselected repository is never read
+        self.assertIn(f"/repos/{REPO}", gh.requests)
+        self.assertNotIn(other, out)
+
+    def test_filter_naming_both_repositories_audits_both(self):
+        gh = FakeGitHub()
+        other = self.add_second_public_repository(gh)
+        code, out, _, _ = self.run_audit(gh, "--dry-run", "--repos", f"{REPO.upper()},{other}")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.result_json()["repositories"], 2)
+        self.assertIn(f"## {other}\n- merge settings: allow_rebase_merge is true, expected false", out)
 
     def test_filter_matching_nothing_is_an_error_and_touches_nothing(self):
         gh = FakeGitHub()
