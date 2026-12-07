@@ -78,7 +78,20 @@ MAX_REVIEW_ATTEMPTS = 3  # failed model reviews of one fitment head before the c
 
 FINGERPRINT_PATTERN = re.compile(r"<!-- fitment:fp=([0-9a-f]{16}) -->")
 SHA_PATTERN = re.compile(r"[0-9a-f]{40}")
-CLOSING_PATTERN = re.compile(r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)\b", re.IGNORECASE)
+# A closing keyword followed by one issue reference or a list of them:
+# "Fixes #12", "Fixes: #12", "Fixes #12, #13 and #14", "closes #3, and #4".
+# Every number in the list closes, not only the first. A reference to another
+# repository ("Fixes owner/repo#12") is not this repository's issue and is
+# not matched.
+CLOSING_PATTERN = re.compile(
+    r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#\d+\b(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)#\d+\b)*",
+    re.IGNORECASE)
+ISSUE_REFERENCE = re.compile(r"#(\d+)")
+# Fitment commits examined per repository per cycle when looking for fixes
+# that already went on to the default branch (see Cycle.close_fixed).
+CLOSE_SCAN_LIMIT = 500
+# An open fitment issue older than this is listed as stale in the run summary.
+STALE_DAYS = 14
 
 
 
@@ -235,7 +248,8 @@ def review_batches(files: list[dict[str, Any]], limit: int = MAX_MODEL_INPUT_CHA
 
 
 def closing_references(text: str) -> set[int]:
-    return {int(n) for n in CLOSING_PATTERN.findall(text or "")}
+    return {int(n) for match in CLOSING_PATTERN.finditer(text or "")
+            for n in ISSUE_REFERENCE.findall(match.group(0))}
 
 
 def is_bot(login: str) -> bool:
@@ -486,6 +500,8 @@ class Cycle:
         self.errors: list[str] = []
         self.skipped: list[str] = []
         self.summary: list[tuple[str, str, str]] = []
+        # repository -> (open fitment issues, creation time of the oldest), from close_fixed
+        self.open_findings: dict[str, tuple[int, str]] = {}
 
     def note(self, repository: str, action: str, detail: str) -> None:
         self.summary.append((repository, action, detail))
@@ -624,21 +640,50 @@ class Cycle:
                         f"Pull request #{number}: {head} → {base}.")
 
     def close_fixed(self, repository: str, default: str) -> None:
-        open_numbers = {i["number"] for i in self.open_fitment_issues(repository)}
+        """Close each open ``fitment`` issue that a commit on ``fitment`` says it fixes.
+
+        Two sources of commits are read. ``default...fitment`` holds the fixes
+        that reached ``fitment`` since the last release. A fix can also reach
+        ``fitment`` and go on to the default branch between two cycles (the
+        owner merges the promotion and the release candidate together); it is
+        then no longer in that range, so ``fitment``'s own history is read back
+        to the creation of the oldest open issue, up to ``CLOSE_SCAN_LIMIT``
+        commits. A fix cannot predate the issue it names.
+        """
+        issues = self.open_fitment_issues(repository)
+        created = sorted(i["created_at"] for i in issues if i.get("created_at"))
+        self.open_findings[repository] = (len(issues), created[0] if created else "")
+        open_numbers = {i["number"] for i in issues}
         if not open_numbers:
             return
         compare = self.gh.get(f"/repos/{repository}/compare/{default}...{FITMENT}") or {}
-        for commit in compare.get("commits") or []:
+        unreleased = list(compare.get("commits") or [])
+        released: list[dict[str, Any]] = []
+        if created:
+            released = self.gh.get_all(f"/repos/{repository}/commits?sha={FITMENT}&since={created[0]}&per_page=100",
+                                       limit=CLOSE_SCAN_LIMIT)
+        pending = {c.get("sha") for c in unreleased}
+        seen: set[str] = set()
+        for commit in unreleased + released:
+            sha = commit.get("sha") or ""
+            if not sha or sha in seen:
+                continue
+            seen.add(sha)
             message = (commit.get("commit") or {}).get("message") or ""
             for number in sorted(closing_references(message) & open_numbers):
-                sha = commit.get("sha", "")
                 self.note(repository, "close", f"#{number}: fix reached {FITMENT} in {sha[:12]}")
                 open_numbers.discard(number)
                 if self.dry_run:
                     continue
-                self.gh.post(f"/repos/{repository}/issues/{number}/comments",
-                             {"body": f"The fix reached `{FITMENT}` in {sha}. The next fitment review covers it."})
+                if sha in pending:
+                    body = f"The fix reached `{FITMENT}` in {sha}. The next fitment review covers it."
+                else:
+                    body = (f"The fix reached `{FITMENT}` in {sha} and has since been released to `{default}`, "
+                            f"before a cycle saw it on `{FITMENT}` alone.")
+                self.gh.post(f"/repos/{repository}/issues/{number}/comments", {"body": body})
                 self.gh.patch(f"/repos/{repository}/issues/{number}", {"state": "closed", "state_reason": "completed"})
+        remaining = sorted(i["created_at"] for i in issues if i["number"] in open_numbers and i.get("created_at"))
+        self.open_findings[repository] = (len(open_numbers), remaining[0] if remaining else "")
 
     def review(self, repository: str, default: str, head: str) -> tuple[bool, str]:
         repo_state = self.state["repos"].setdefault(repository, {})
@@ -855,9 +900,30 @@ def render_summary(cycle: Cycle) -> str:
         lines += [f"| {r} | {a} | {d.replace('|', '/')} |" for r, a, d in cycle.summary]
     else:
         lines.append("Nothing to do.")
+    if any(count for count, _ in cycle.open_findings.values()):
+        lines += ["", "## Open fitment issues", "",
+                  f"Minor findings do not hold the gate, so nothing else surfaces them. A repository whose oldest "
+                  f"open issue is more than {STALE_DAYS} days old is marked stale: fix the issues "
+                  f"(`Fixes #N` on `dev-daily`) or say on each why it is wrong so the owner can close it.", "",
+                  "| Repository | Open | Oldest | Age (days) |", "|---|---|---|---|"]
+        for repository, (count, oldest) in sorted(cycle.open_findings.items()):
+            if not count:
+                continue
+            age = issue_age_days(oldest, cycle.now)
+            mark = " (stale)" if age is not None and age > STALE_DAYS else ""
+            lines.append(f"| {repository} | {count} | {oldest[:10] or 'unknown'} | "
+                         f"{'unknown' if age is None else age}{mark} |")
     if cycle.errors:
         lines += ["", "## Errors", ""] + [f"- {e}" for e in cycle.errors]
     return "\n".join(lines) + "\n"
+
+
+def issue_age_days(created_at: str, now: dt.datetime) -> int | None:
+    try:
+        created = dt.datetime.strptime(created_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+    except (TypeError, ValueError):
+        return None
+    return max(0, (now - created).days)
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
