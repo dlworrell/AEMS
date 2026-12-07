@@ -796,7 +796,10 @@ class CycleTests(unittest.TestCase):
         self.assertEqual(cycle.run(), 0, cycle.errors)
         self.assertEqual([(b["head_sha"], b["conclusion"]) for b in self.checks(gh, fc.CHECK_SOURCE)],
                          [(DAILY, "success"), (FIT, "success")])
-        self.assertTrue(all("#10" in b["output"]["summary"] for b in self.checks(gh, fc.CHECK_SOURCE)))
+        # Each check names its own pull request: #100 is dev-daily -> fitment, #101 fitment -> main.
+        summaries = {b["head_sha"]: b["output"]["summary"] for b in self.checks(gh, fc.CHECK_SOURCE)}
+        self.assertTrue(summaries[DAILY].startswith("Pull request #100: dev-daily → fitment."), summaries[DAILY])
+        self.assertTrue(summaries[FIT].startswith("Pull request #101: fitment → main."), summaries[FIT])
         self.assertEqual(len(gh.created), 2)
         second = self.make(gh, state=state)
         self.assertEqual(second.run(), 0, second.errors)
