@@ -459,6 +459,44 @@ class OwnIssueLifecycleTests(_Case):
         self.assertEqual(self.run_audit(gh, "--dry-run")[0], 0)
 
 
+class RepositoryFilterTests(_Case):
+    """A --repos run audits part of the inventory, so it never touches the issue."""
+
+    OPEN = {"number": 9, "title": "Ruleset drift audit", "body": audit.ISSUE_MARKER + "\nold drift elsewhere"}
+
+    def test_filtered_clean_live_run_never_closes_the_open_issue(self):
+        gh = FakeGitHub()
+        gh.issues = [dict(self.OPEN)]
+        code, out, _, _ = self.run_audit(gh, "--repos", REPO)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.result_json()["outcome"], "clean")
+        self.assertIn("issue skipped (--repos audits only part of the inventory)", out)
+        self.assertEqual((gh.posts, gh.patches), ([], []))
+        self.assertFalse(any("/issues?" in r for r in gh.requests))  # the issue is not even looked up
+
+    def test_filtered_drift_live_run_never_opens_or_updates_an_issue(self):
+        for issues in ([], [dict(self.OPEN)]):
+            gh = FakeGitHub()
+            gh.issues = issues
+            gh.meta["allow_squash_merge"] = True
+            with self.subTest(open_issue=bool(issues)):
+                code, out, _, _ = self.run_audit(gh, "--repos", REPO)
+                self.assertEqual(code, 1)
+                self.assertIn("issue skipped", out)
+                self.assertEqual((gh.posts, gh.patches), ([], []))
+
+    def test_filter_matching_nothing_is_an_error_and_touches_nothing(self):
+        gh = FakeGitHub()
+        gh.issues = [dict(self.OPEN)]
+        code, out, err, sinks = self.run_audit(gh, "--repos", PRIVATE)
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertEqual(err, "error: --repos matched no protected repository in the inventory\n")
+        self.assertEqual(self.result_json(), {"schema": audit.RESULT_SCHEMA, "outcome": "error"})
+        self.assertEqual((gh.posts, gh.patches), ([], []))
+        self.assert_safe(sinks)
+
+
 class ResultFileContractTests(_Case):
     """The result file is terminal: never stale, and error whenever the run fails after auditing.
 

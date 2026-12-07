@@ -279,6 +279,7 @@ Unverified is not a pass. It covers a merge setting the token cannot see, a bran
 
 - The audit touches only an open `ruleset-drift` issue whose body starts with its marker line, `<!-- aems:ruleset-drift-audit:v2 -->`. A matching title alone never selects an issue.
 - It never edits, comments on or closes a preserved issue. Issue #170, the record of the first version (which published private repository names), is always preserved. `--preserve-issue N` adds more.
+- A run with `--repos` audits only part of the inventory, so it never opens, updates or closes the issue, even without `--dry-run`: a partial audit can neither prove the inventory clean nor describe all of its drift. It prints `issue skipped` instead. A `--repos` filter that matches no protected repository is an error (exit 2).
 
 ### Repair
 

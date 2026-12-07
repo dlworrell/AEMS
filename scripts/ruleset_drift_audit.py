@@ -44,7 +44,9 @@ Issue handling. The audit only ever touches an open issue that starts with its
 own marker line (``ISSUE_MARKER``) and whose number is not preserved. Issue
 #170, the evidence of the first, unsafe version of this audit, is always
 preserved (``--preserve-issue`` adds more). The audit never edits, comments on
-or closes a preserved issue.
+or closes a preserved issue. A ``--repos`` run audits only part of the
+inventory, so, like ``--dry-run``, it never opens, updates or closes the issue;
+a ``--repos`` filter that matches no protected repository is an error.
 
 Outcome, also written to ``--result-json``: clean (exit 0), drift (exit 1),
 unverified (exit 3), error (exit 2). A repository that cannot be audited,
@@ -299,7 +301,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--fitment-config", type=Path, default=DEFAULT_FITMENT)
     parser.add_argument("--required-checks", type=Path, default=DEFAULT_REQUIRED)
-    parser.add_argument("--repos", default="", help="optional comma-separated filter")
+    parser.add_argument("--repos", default="",
+                        help="optional comma-separated filter; a filtered run never touches the issue")
     parser.add_argument("--issue-repository", default="dlworrell/AEMS")
     parser.add_argument("--preserve-issue", type=int, action="append", default=[],
                         help="an issue number the audit must never touch (repeatable; #170 always is)")
@@ -353,6 +356,8 @@ def main(argv: list[str] | None = None, *, reader: Client | None = None, writer:
     wanted = {r.strip().lower() for r in args.repos.split(",") if r.strip()}
     if wanted:
         repos = [r for r in repos if r.lower() in wanted]
+        if not repos:
+            return _fail(args, "--repos matched no protected repository in the inventory")
     audits = [audit_repository(reader, repo, adopted=repo.lower() in adopted, required=required)
               for repo in repos]
     body = render(audits)
@@ -360,7 +365,10 @@ def main(argv: list[str] | None = None, *, reader: Client | None = None, writer:
     print(body)
     if not _write(args.output, body):
         return _fail(args, "the report was not written")
-    if not args.dry_run:
+    if wanted and not args.dry_run:
+        # A partial audit can neither prove the inventory clean nor describe all of its drift.
+        print("issue skipped (--repos audits only part of the inventory)")
+    elif not args.dry_run:
         writer = writer or GitHubClient(os.environ.get("ISSUE_TOKEN") or os.environ.get("GITHUB_TOKEN"),
                                         agent="aems-ruleset-audit")
         preserved = PRESERVED_ISSUES | frozenset(args.preserve_issue)
