@@ -8,6 +8,7 @@ so this file never contains a complete token for any scanner to find.
 from __future__ import annotations
 
 from contextlib import redirect_stderr, redirect_stdout
+import dataclasses
 import datetime as dt
 import hashlib
 import io
@@ -116,6 +117,60 @@ class CorpusManifestTests(unittest.TestCase):
         for lists in ([], [entry, entry], [{**entry, "sha256": "ABC"}]):
             with self.subTest(lists=lists), self.assertRaises(corpus.CorpusError):
                 corpus.parse_manifest({"source": source, "lists": lists})
+
+
+class ManifestSelectionTests(unittest.TestCase):
+    """Which manifest a run uses: an explicit path, then $AES_SEC_003_MANIFEST, then the committed one."""
+
+    def setUp(self):
+        self._dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._dir.cleanup)
+        self.tmp = Path(self._dir.name)
+        base = fake_corpus(self.tmp / "corpus")
+        self.explicit = write_manifest(self.tmp / "explicit.json", dataclasses.replace(base, commit="a" * 40))
+        self.environment = write_manifest(self.tmp / "environment.json", dataclasses.replace(base, commit="b" * 40))
+        committed = json.loads(corpus.MANIFEST.read_text(encoding="utf-8"))
+        self.committed = committed["source"]["commit"]
+        self.assertNotIn(self.committed, ("a" * 40, "b" * 40))
+        # Each test sets exactly the variables it needs; the corpus location never comes from outside.
+        patcher = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": str(self.tmp / "cache")})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for name in (corpus.MANIFEST_ENVIRONMENT, corpus.ENVIRONMENT):
+            os.environ.pop(name, None)
+
+    def test_load_manifest_precedence(self):
+        self.assertEqual(corpus.load_manifest().commit, self.committed)  # neither set
+        self.assertEqual(corpus.load_manifest(self.explicit).commit, "a" * 40)
+        os.environ[corpus.MANIFEST_ENVIRONMENT] = str(self.environment)
+        self.assertEqual(corpus.load_manifest().commit, "b" * 40)  # the environment replaces the committed one
+        self.assertEqual(corpus.load_manifest(self.explicit).commit, "a" * 40)  # an explicit path wins
+        os.environ[corpus.MANIFEST_ENVIRONMENT] = ""
+        self.assertEqual(corpus.load_manifest().commit, self.committed)  # empty means unset
+
+    def test_unreadable_environment_manifest_is_refused_not_skipped(self):
+        os.environ[corpus.MANIFEST_ENVIRONMENT] = str(self.tmp / "missing.json")
+        with self.assertRaisesRegex(corpus.CorpusError, "^cannot read "):
+            corpus.load_manifest()
+
+    def test_cli_manifest_option_falls_back_to_the_environment_then_the_committed_manifest(self):
+        def cache_path(*extra: str) -> str:
+            code, out, err = quietly(corpus.main, ["path", *extra])
+            self.assertEqual((code, err), (corpus.PASS, ""))
+            return out.strip()
+
+        seclists = self.tmp / "cache" / "aems" / "seclists"
+        self.assertEqual(cache_path(), str(seclists / self.committed))
+        self.assertEqual(cache_path("--manifest", str(self.explicit)), str(seclists / ("a" * 40)))
+        os.environ[corpus.MANIFEST_ENVIRONMENT] = str(self.environment)
+        self.assertEqual(cache_path(), str(seclists / ("b" * 40)))
+        self.assertEqual(cache_path("--manifest", str(self.explicit)), str(seclists / ("a" * 40)))
+
+    def test_corpus_dir_follows_the_selected_manifest(self):
+        os.environ[corpus.MANIFEST_ENVIRONMENT] = str(self.environment)
+        self.assertEqual(corpus.corpus_dir(), self.tmp / "cache" / "aems" / "seclists" / ("b" * 40))
+        os.environ[corpus.ENVIRONMENT] = str(self.tmp / "pinned")
+        self.assertEqual(corpus.corpus_dir(), self.tmp / "pinned")  # $AES_SEC_003_CORPUS names the directory
 
 
 class CorpusFetchTests(unittest.TestCase):
