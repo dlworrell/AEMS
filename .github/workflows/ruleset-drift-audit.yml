@@ -12,8 +12,11 @@ name: Ruleset Drift Audit
 # fully verified. Preserved issues (#170) are never touched.
 #
 # Outcomes (exit code, and the step output "outcome"): clean 0, drift 1,
-# error 2, unverified 3. Unverified means some evidence was unavailable; it
-# fails the job like drift does, because it is not a pass.
+# error 2, unverified 3. Unverified means some evidence was unavailable,
+# including a repository whose GitHub requests failed; it fails the job like
+# drift does, because it is not a pass. Error (2) means the audit itself
+# failed: unusable configuration or inventory, an unreadable inventory, or a
+# failed report write or issue update.
 # See docs/engineering/catylist-default-branch-rulesets.md.
 
 on:

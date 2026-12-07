@@ -47,8 +47,11 @@ preserved (``--preserve-issue`` adds more). The audit never edits, comments on
 or closes a preserved issue.
 
 Outcome, also written to ``--result-json``: clean (exit 0), drift (exit 1),
-unverified (exit 3), error (exit 2: unusable input, a GitHub error, a failed
-report write or a failed issue update). The result file is removed at start and
+unverified (exit 3), error (exit 2). A repository that cannot be audited,
+including one whose GitHub requests fail, is reported as unverified (exit 3),
+never as error. Exit 2 is only for unusable configuration or inventory, a
+failure to read the inventory, a failed report write or a failed issue update.
+The result file is removed at start and
 written only once the outcome is terminal, so it never holds a stale outcome:
 any failure leaves ``{"outcome": "error"}``, or no file at all if the file
 itself cannot be written. A missing result file means error. Standard library
