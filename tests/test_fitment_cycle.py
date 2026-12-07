@@ -140,6 +140,28 @@ class PromotionGitHub(FakeGitHub):
         return super().post(path, body)
 
 
+class PagedChecksGitHub(FakeGitHub):
+    """Serve a commit's check runs 100 to a page with ``total_count``, as GitHub does."""
+
+    def __init__(self, routes_: dict[str, object], runs_by_sha: dict[str, list[dict]]):
+        super().__init__(routes_)
+        self.runs_by_sha = runs_by_sha
+        self.pages: list[tuple[str, int]] = []
+
+    def get(self, path):
+        prefix, _, query = path.partition("/check-runs?")
+        sha = prefix.rsplit("/", 1)[-1]
+        if query and sha in self.runs_by_sha:
+            params = dict(part.split("=", 1) for part in query.split("&"))
+            if params.get("per_page") != "100" or "page" not in params:
+                raise fc.GitHubError(404, f"unpaged check-runs read: {path}")
+            page = int(params["page"])
+            self.pages.append((sha, page))
+            runs = self.runs_by_sha[sha]
+            return {"total_count": len(runs), "check_runs": runs[(page - 1) * 100:page * 100]}
+        return super().get(path)
+
+
 def green(*names):
     return {"check_runs": [{"name": n, "status": "completed", "conclusion": "success"} for n in names or ("Test",)]}
 
@@ -658,6 +680,27 @@ class CycleTests(unittest.TestCase):
         self.make(gh, state={"repos": {REPO: {"reviewed": FIT}}, "posted": {}}).run()
         self.assertIn((f"/repos/{REPO}/issues/12", {"state": "closed", "state_reason": "completed"}), gh.patches)
         self.assertTrue(any(p == f"/repos/{REPO}/issues/12/comments" for p, _ in gh.posts))
+
+    def test_failing_check_on_the_second_page_fails_the_gate(self):
+        runs = green(*[f"Test {n}" for n in range(100)])["check_runs"] + [
+            {"name": "Late", "status": "completed", "conclusion": "failure"}]
+        gh = PagedChecksGitHub(routes(**{f"/repos/{REPO}/compare/main...fitment": promoted()}), {FIT: runs})
+        self.make(gh, state={"repos": {REPO: {"reviewed": FIT}}, "posted": {}}).run()
+        self.assertIn((FIT, 2), gh.pages)
+        gate = self.checks(gh, fc.CHECK_FITMENT)
+        self.assertEqual([b["conclusion"] for b in gate], ["failure"])
+        self.assertIn("Late", json.dumps(gate[0]["output"]))
+
+    def test_pending_check_on_the_second_page_holds_the_promotion(self):
+        runs = green(*[f"Test {n}" for n in range(100)])["check_runs"] + [
+            {"name": "Late", "status": "in_progress", "conclusion": None}]
+        gh = PagedChecksGitHub(routes(**{f"/repos/{REPO}/compare/fitment...dev-daily": {"ahead_by": 1}}),
+                               {DAILY: runs})
+        cycle = self.make(gh, state={"repos": {REPO: {"reviewed": FIT}}, "posted": {}})
+        cycle.run()
+        self.assertIn((DAILY, 2), gh.pages)
+        self.assertFalse([b for p, b in gh.posts if p == f"/repos/{REPO}/pulls" and b["base"] == "fitment"])
+        self.assertTrue(any(a == "promotion" and "not promoted" in d for _, a, d in cycle.summary), cycle.summary)
 
     def test_every_issue_in_a_closing_list_closes(self):
         gh = FakeGitHub(routes(**{

@@ -66,7 +66,38 @@ class FakeGitHub:
         return {}
 
 
+class PagedFakeGitHub(FakeGitHub):
+    """Serve check runs 100 to a page with total_count, as GitHub does; refuse unpaged reads."""
+
+    def __init__(self):
+        super().__init__()
+        self.pages = []
+
+    def get(self, path):
+        if "/check-runs" in path:
+            sha = path.split("/commits/")[1].split("/")[0]
+            query = dict(p.split("=", 1) for p in path.split("?", 1)[1].split("&")) if "?" in path else {}
+            if query.get("per_page") != "100" or "page" not in query:
+                raise AssertionError(f"unpaged check-runs read: {path}")
+            page = int(query["page"])
+            self.pages.append((sha, page))
+            runs = self.checks.get(sha, [])
+            return {"total_count": len(runs), "check_runs": runs[(page - 1) * 100:page * 100]}
+        return super().get(path)
+
+
 class Ring0GateTests(unittest.TestCase):
+    def test_check_runs_are_read_across_pages(self):
+        # A run on the second page must count: a new failing check there has to change the fingerprint.
+        gh = PagedFakeGitHub()
+        gh.checks["f1"] = [{"name": f"t{n}", "status": "completed", "conclusion": "success"} for n in range(100)]
+        before = gate.fingerprint(gh, [REPO])
+        self.assertNotIn(("f1", 2), gh.pages)
+        gh.checks["f1"].append({"name": "late", "status": "completed", "conclusion": "failure"})
+        self.assertNotEqual(before, gate.fingerprint(gh, [REPO]))
+        self.assertIn(("f1", 2), gh.pages)
+        self.assertIn(["late", "completed", "failure"], gate.snapshot(gh, REPO)["fitment_checks"])
+
     def test_fingerprint_is_stable_and_ignores_own_checks(self):
         gh = FakeGitHub()
         first = gate.fingerprint(gh, [REPO])
