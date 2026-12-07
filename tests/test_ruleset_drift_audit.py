@@ -14,6 +14,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -509,6 +510,30 @@ class ResultFileContractTests(_Case):
         self.assertFalse(target.exists())
         self.assertEqual(err.getvalue(), "error: could not write an output file (FileNotFoundError)\n")
 
+    def test_ac6_unremovable_stale_result_is_overwritten_with_error(self):
+        self.result.write_text(json.dumps({"schema": audit.RESULT_SCHEMA, "outcome": "clean"}))
+        gh = FakeGitHub()
+        with mock.patch.object(Path, "unlink", side_effect=PermissionError("read-only directory")):
+            code, out, err, _ = self.run_audit(gh)
+        self.assertEqual(code, 2)
+        self.assertEqual(self.result_json(), self.ERROR)
+        self.assertEqual(out, "")
+        self.assertEqual(err, "error: could not reset the result file\n")
+        self.assertEqual((gh.requests, gh.posts, gh.patches), ([], [], []))  # nothing audited or published
+
+    def test_ac7_stale_result_that_cannot_be_removed_or_overwritten_exits_2(self):
+        stale = json.dumps({"schema": audit.RESULT_SCHEMA, "outcome": "clean"})
+        self.result.write_text(stale)
+        gh = FakeGitHub()
+        with mock.patch.object(Path, "unlink", side_effect=PermissionError("x")), \
+                mock.patch.object(Path, "write_text", side_effect=PermissionError("x")):
+            code, out, err, _ = self.run_audit(gh)
+        self.assertEqual(code, 2)  # the workflow publishes error: the file disagrees with this status
+        self.assertEqual(self.result.read_text(), stale)
+        self.assertEqual(err, "error: could not reset the result file\n"
+                              "error: could not write an output file (PermissionError)\n")
+        self.assertEqual((gh.requests, gh.posts, gh.patches), ([], [], []))
+
     def test_ac5_result_is_written_after_publication(self):
         self.result.write_text("stale")
         gh = FakeGitHub()
@@ -535,6 +560,13 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("--result-json", self.text)
         self.assertIn("outcome=", self.text)
         self.assertIn("GITHUB_OUTPUT", self.text)
+
+    def test_outcome_disagreeing_with_the_exit_status_is_published_as_error(self):
+        # A stale result file must never make the step output say clean while the job fails.
+        self.assertIn('case "$status:$outcome" in', self.text)
+        self.assertIn("0:clean|1:drift|2:error|3:unverified) ;;", self.text)
+        self.assertIn("*) outcome=error ;;", self.text)
+        self.assertLess(self.text.index("*) outcome=error ;;"), self.text.index('echo "outcome=$outcome"'))
 
 
 if __name__ == "__main__":

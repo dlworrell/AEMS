@@ -51,11 +51,15 @@ unverified (exit 3), error (exit 2). A repository that cannot be audited,
 including one whose GitHub requests fail, is reported as unverified (exit 3),
 never as error. Exit 2 is only for unusable configuration or inventory, a
 failure to read the inventory, a failed report write or a failed issue update.
-The result file is removed at start and
-written only once the outcome is terminal, so it never holds a stale outcome:
-any failure leaves ``{"outcome": "error"}``, or no file at all if the file
-itself cannot be written. A missing result file means error. Standard library
-only.
+
+The result file is removed at start and written only once the outcome is
+terminal, so it never holds a stale outcome: any failure leaves
+``{"outcome": "error"}``, or no file at all if the file itself cannot be
+written. A missing result file means error. If an earlier result file cannot
+be removed (for example in a read-only directory), it is overwritten with
+``{"outcome": "error"}`` and the run exits 2 without auditing. Only a file that
+can be neither removed nor overwritten survives; its outcome then disagrees
+with exit status 2, and the workflow publishes error. Standard library only.
 """
 from __future__ import annotations
 
@@ -330,8 +334,8 @@ def main(argv: list[str] | None = None, *, reader: Client | None = None, writer:
         try:
             args.result_json.unlink(missing_ok=True)
         except OSError:
-            print("error: could not reset the result file", file=sys.stderr)
-            return EXIT_CODES["error"]
+            # Not removable: overwrite it with error so an earlier outcome cannot survive this run.
+            return _fail(args, "could not reset the result file")
     # No exception text reaches any sink: messages from input validation can name repositories.
     try:
         adopted = cr.load_adopted(args.fitment_config)

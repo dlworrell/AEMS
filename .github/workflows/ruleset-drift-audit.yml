@@ -81,6 +81,12 @@ jobs:
           cat "$RUNNER_TEMP/ruleset-drift.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
           outcome=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["outcome"])' \
             "$RUNNER_TEMP/ruleset-drift.json" 2>/dev/null || echo error)
+          # A result file that disagrees with the exit status (a stale one the audit could neither
+          # remove nor overwrite) is not trusted: the published outcome is then error.
+          case "$status:$outcome" in
+            0:clean|1:drift|2:error|3:unverified) ;;
+            *) outcome=error ;;
+          esac
           echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
           # Pass the audit's own status through: 1 drift, 2 error, 3 unverified all fail the job.
           exit "$status"
