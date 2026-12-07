@@ -475,6 +475,44 @@ class ReportOutputTests(_Case):
                 self.assertIn(f"**Outcome: {label}.**", report)
                 self.assertEqual(out, report + "\n")  # print() adds one newline; nothing else differs
 
+    def test_every_sink_gets_the_same_report_in_one_live_run(self):
+        # stdout, --output (the job summary's source) and the issue body are one rendering.
+        gh = FakeGitHub()
+        gh.add_private()
+        gh.meta["allow_squash_merge"] = True
+        code, out, _, _ = self.run_audit(gh)
+        self.assertEqual(code, 1)
+        self.assertTrue(out.endswith("\nissue opened\n"), out)
+        printed = out.removesuffix("\nissue opened\n")  # the report, minus print()'s newline and the issue line
+        self.assertTrue(printed.startswith(audit.ISSUE_MARKER) and "allow_squash_merge is true" in printed)
+        self.assertEqual(self.report.read_text(encoding="utf-8"), printed)
+        self.assertEqual(gh.posts[0][1]["body"], printed)
+        # An update carries the same rendering too.
+        gh.issues = [{"number": 9, "title": "Ruleset drift audit", "body": audit.ISSUE_MARKER + "\nold"}]
+        gh.posts.clear()
+        code, out, _, _ = self.run_audit(gh)
+        self.assertTrue(out.endswith("\nissue updated\n"))
+        self.assertEqual(gh.patches[-1], ("/repos/dlworrell/AEMS/issues/9", {"body": self.report.read_text()}))
+        self.assertEqual(out, self.report.read_text() + "\nissue updated\n")
+
+    def test_dry_run_and_live_run_print_the_same_report(self):
+        reports = []
+        for extra in (("--dry-run",), ()):
+            gh = FakeGitHub()
+            gh.add_private()
+            gh.meta["allow_squash_merge"] = True
+            out = self.run_audit(gh, *extra)[1]
+            reports.append((out, self.report.read_text()))
+        (dry_out, dry_file), (live_out, live_file) = reports
+        self.assertEqual(dry_file, live_file)
+        self.assertEqual(dry_out, dry_file + "\n")
+        self.assertEqual(live_out, live_file + "\nissue opened\n")
+
+    def test_job_summary_is_the_output_file(self):
+        text = (ROOT / ".github/workflows/ruleset-drift-audit.yml").read_text()
+        self.assertIn('args=(--output "$RUNNER_TEMP/ruleset-drift.md"', text)
+        self.assertIn('cat "$RUNNER_TEMP/ruleset-drift.md" >> "$GITHUB_STEP_SUMMARY"', text)
+
     def test_output_is_optional(self):
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
