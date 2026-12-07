@@ -7,14 +7,18 @@ so this file never contains a complete token for any scanner to find.
 
 from __future__ import annotations
 
+from contextlib import redirect_stderr, redirect_stdout
 import datetime as dt
 import hashlib
+import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
@@ -50,6 +54,24 @@ def fake_corpus(directory: Path) -> corpus.Manifest:
         target.write_text(text, encoding="utf-8")
         entries.append(corpus.ListEntry(use, path, hashlib.sha256(text.encode()).hexdigest(), ("test",)))
     return corpus.Manifest(commit="0" * 40, raw_base=corpus.ALLOWED_RAW_BASE, lists=tuple(entries))
+
+
+def write_manifest(path: Path, manifest: corpus.Manifest) -> Path:
+    """The manifest file for ``manifest``, in the layout parse_manifest reads."""
+    path.write_text(json.dumps({
+        "source": {"commit": manifest.commit, "raw_base": manifest.raw_base},
+        "lists": [{"use": e.use, "path": e.path, "sha256": e.sha256, "checks": list(e.checks)}
+                  for e in manifest.lists],
+    }), encoding="utf-8")
+    return path
+
+
+def quietly(function, *args, **kwargs):
+    """Call ``function``; return (result, stdout, stderr)."""
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        result = function(*args, **kwargs)
+    return result, out.getvalue(), err.getvalue()
 
 
 def git(repo: Path, *args: str) -> str:
@@ -136,6 +158,42 @@ class CorpusFetchTests(unittest.TestCase):
             raw = corpus.read_list("db-backups", dest=Path(directory), manifest=manifest, keep_comments=True)
             self.assertNotIn("## comment", plain)
             self.assertIn("## comment", raw)
+
+
+class CorpusDigestOutcomeTests(unittest.TestCase):
+    """A digest mismatch while fetching or reading a list is indeterminate (docs: Outcomes)."""
+
+    def test_fetch_of_a_mismatched_download_is_indeterminate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = write_manifest(root / "manifest.json", fake_corpus(root / "src"))
+            dest = root / "dest"
+            with mock.patch.object(corpus.urllib.request, "urlopen", return_value=io.BytesIO(b"tampered\n")):
+                code, out, err = quietly(corpus.main, ["fetch", "--dest", str(dest), "--manifest", str(manifest_path)])
+            self.assertEqual(code, corpus.INDETERMINATE)
+            self.assertEqual(out, "")
+            self.assertTrue(err.startswith("indeterminate: ") and "does not match the pinned" in err, err)
+            self.assertFalse(any(dest.rglob("*.txt")))
+
+    def test_commit_scan_reading_a_mismatched_list_is_indeterminate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repo = new_repository(root / "repo")
+            (repo / "app.py").write_text("print('hello')\n", encoding="utf-8")
+            git(repo, "add", ".")
+            git(repo, "commit", "-q", "-m", "clean")
+            corpus_dir = root / "corpus"
+            manifest = fake_corpus(corpus_dir)
+            arguments = [str(repo), "--tree", "--corpus", str(corpus_dir), "--format", "json"]
+            with mock.patch.dict(os.environ, {corpus.MANIFEST_ENVIRONMENT: str(
+                    write_manifest(root / "manifest.json", manifest))}):
+                self.assertEqual(quietly(scan.main, arguments)[0], 0)  # control: the intact corpus passes
+                (corpus_dir / manifest.lists[0].path).write_text("swapped\n", encoding="utf-8")
+                code, out, _ = quietly(scan.main, arguments)
+            self.assertEqual(code, 2)
+            report = json.loads(out)
+            self.assertEqual(report["outcome"], "indeterminate")
+            self.assertIn("does not match its pinned SHA-256", json.dumps(report))
 
 
 class CommitRuleTests(unittest.TestCase):
