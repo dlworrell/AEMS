@@ -257,6 +257,25 @@ For every public `protected` inventory entry it checks:
 
 For repositories in `config/fitment.json` it also checks `protect-integration-branches` and the same rules on `dev-daily` and `fitment`. On every branch it compares the required status checks with `config/required-checks.json`. A check matches only when both its context and the App (integration ID) that must report it match. The default branch is compared with that file's `main` entry whatever the branch is called (a `master` default branch uses `main`), as `require-ci-main` targets the default branch.
 
+### Running it
+
+- **Schedule and dispatch:** the workflow runs daily at 11:23 UTC and on **Run workflow**. Every run appends the report to the job summary.
+- **`dry_run` dispatch input** (default `false`): passes `--dry-run`, so the run prints the report in the job summary and opens, updates or closes no issue. The outcome and exit status are the same as a live run's.
+- **Tokens:** `AUDIT_TOKEN` reads the repositories and `ISSUE_TOKEN` writes the issue; each falls back to `GITHUB_TOKEN`. The workflow sets both to its own token (`contents: read`, `issues: write`).
+
+`scripts/ruleset_drift_audit.py` takes these options:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--fitment-config PATH` | `config/fitment.json` | The adopted repositories, whose `dev-daily` and `fitment` branches are audited too. |
+| `--required-checks PATH` | `config/required-checks.json` | The expected required checks per repository and branch. |
+| `--repos NAMES` | empty (all) | A comma-separated, case-insensitive `full_name` filter over the protected inventory entries. A filtered run never touches the issue (see Issue handling). |
+| `--issue-repository OWNER/NAME` | `dlworrell/AEMS` | The repository holding the audit's issue. |
+| `--preserve-issue N` | none (#170 always) | An issue the audit must never touch. Repeatable. |
+| `--dry-run` | off | Print the report; open, update or close no issue. |
+| `--output PATH` | none | Also write the report to PATH. The workflow uses it to fill the job summary. |
+| `--result-json PATH` | none | Write the outcome and counts (see Outcomes). |
+
 ### Outcomes
 
 | Outcome | Exit | Meaning | Issue |
@@ -266,7 +285,7 @@ For repositories in `config/fitment.json` it also checks `protect-integration-br
 | unverified | 3 | No drift, but some evidence was unavailable. | Updates an open issue; never opens or closes one. |
 | error | 2 | The audit itself failed: unusable configuration or inventory, an unreadable inventory, or a failed report write or issue update. A GitHub error while auditing one repository is unverified, not error. | Untouched, or left as it was when the update failed. |
 
-Unverified is not a pass. It covers a merge setting the token cannot see, a branch-rules request that fails (a 404 there does not prove the branch or its protection is missing), and a repository whose visibility could not be read. The workflow passes the exit status through, so drift, unverified and error all fail the job. It also publishes the outcome as the step output `outcome`. `--result-json PATH` writes the outcome and counts (schema `aems.ruleset-drift-result.v1`, no repository names). The file is removed at start and written last, once the outcome is final: after the report and any issue update. Any failure (configuration, inventory, report write or issue update) leaves `{"outcome": "error"}`. If the result file itself cannot be written, it is absent. A missing result file means error, and the workflow treats it that way. If an earlier result file cannot be removed at start (for example in a read-only directory), the audit overwrites it with `{"outcome": "error"}` and exits 2 without auditing. A file that can be neither removed nor overwritten keeps its old outcome, but that outcome then disagrees with exit status 2: the workflow publishes `error` whenever the file's outcome and the exit status disagree.
+Unverified is not a pass. It covers a merge setting the token cannot see, a branch-rules request that fails (a 404 there does not prove the branch or its protection is missing), any other GitHub error while auditing a repository, and a repository whose visibility could not be read. **Repositories that cannot be read** are reported, never skipped: a public repository whose audit failed part-way is listed under its name with `not verified:` lines, such as `not verified: could not audit (HTTP 500)` or `not verified: fitment: effective rules not readable (HTTP 404)`. A repository whose visibility could not be read is counted under *Unknown visibility*, not named. Either makes the outcome unverified (exit 3), unless another repository has drift. The workflow passes the exit status through, so drift, unverified and error all fail the job. It also publishes the outcome as the step output `outcome`. `--result-json PATH` writes the outcome and counts (schema `aems.ruleset-drift-result.v1`, no repository names). The file is removed at start and written last, once the outcome is final: after the report and any issue update. Any failure (configuration, inventory, a `--repos` filter that matches nothing, report write or issue update) leaves `{"outcome": "error"}`. If the result file itself cannot be written, it is absent. A missing result file means error, and the workflow treats it that way. If an earlier result file cannot be removed at start (for example in a read-only directory), the audit overwrites it with `{"outcome": "error"}` and exits 2 without auditing. A file that can be neither removed nor overwritten keeps its old outcome, but that outcome then disagrees with exit status 2: the workflow publishes `error` whenever the file's outcome and the exit status disagree.
 
 ### Public-safe output
 
