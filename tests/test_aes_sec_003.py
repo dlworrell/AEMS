@@ -7,14 +7,19 @@ so this file never contains a complete token for any scanner to find.
 
 from __future__ import annotations
 
+from contextlib import redirect_stderr, redirect_stdout
+import dataclasses
 import datetime as dt
 import hashlib
+import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
@@ -50,6 +55,24 @@ def fake_corpus(directory: Path) -> corpus.Manifest:
         target.write_text(text, encoding="utf-8")
         entries.append(corpus.ListEntry(use, path, hashlib.sha256(text.encode()).hexdigest(), ("test",)))
     return corpus.Manifest(commit="0" * 40, raw_base=corpus.ALLOWED_RAW_BASE, lists=tuple(entries))
+
+
+def write_manifest(path: Path, manifest: corpus.Manifest) -> Path:
+    """The manifest file for ``manifest``, in the layout parse_manifest reads."""
+    path.write_text(json.dumps({
+        "source": {"commit": manifest.commit, "raw_base": manifest.raw_base},
+        "lists": [{"use": e.use, "path": e.path, "sha256": e.sha256, "checks": list(e.checks)}
+                  for e in manifest.lists],
+    }), encoding="utf-8")
+    return path
+
+
+def quietly(function, *args, **kwargs):
+    """Call ``function``; return (result, stdout, stderr)."""
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        result = function(*args, **kwargs)
+    return result, out.getvalue(), err.getvalue()
 
 
 def git(repo: Path, *args: str) -> str:
@@ -96,6 +119,60 @@ class CorpusManifestTests(unittest.TestCase):
                 corpus.parse_manifest({"source": source, "lists": lists})
 
 
+class ManifestSelectionTests(unittest.TestCase):
+    """Which manifest a run uses: an explicit path, then $AES_SEC_003_MANIFEST, then the committed one."""
+
+    def setUp(self):
+        self._dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._dir.cleanup)
+        self.tmp = Path(self._dir.name)
+        base = fake_corpus(self.tmp / "corpus")
+        self.explicit = write_manifest(self.tmp / "explicit.json", dataclasses.replace(base, commit="a" * 40))
+        self.environment = write_manifest(self.tmp / "environment.json", dataclasses.replace(base, commit="b" * 40))
+        committed = json.loads(corpus.MANIFEST.read_text(encoding="utf-8"))
+        self.committed = committed["source"]["commit"]
+        self.assertNotIn(self.committed, ("a" * 40, "b" * 40))
+        # Each test sets exactly the variables it needs; the corpus location never comes from outside.
+        patcher = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": str(self.tmp / "cache")})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for name in (corpus.MANIFEST_ENVIRONMENT, corpus.ENVIRONMENT):
+            os.environ.pop(name, None)
+
+    def test_load_manifest_precedence(self):
+        self.assertEqual(corpus.load_manifest().commit, self.committed)  # neither set
+        self.assertEqual(corpus.load_manifest(self.explicit).commit, "a" * 40)
+        os.environ[corpus.MANIFEST_ENVIRONMENT] = str(self.environment)
+        self.assertEqual(corpus.load_manifest().commit, "b" * 40)  # the environment replaces the committed one
+        self.assertEqual(corpus.load_manifest(self.explicit).commit, "a" * 40)  # an explicit path wins
+        os.environ[corpus.MANIFEST_ENVIRONMENT] = ""
+        self.assertEqual(corpus.load_manifest().commit, self.committed)  # empty means unset
+
+    def test_unreadable_environment_manifest_is_refused_not_skipped(self):
+        os.environ[corpus.MANIFEST_ENVIRONMENT] = str(self.tmp / "missing.json")
+        with self.assertRaisesRegex(corpus.CorpusError, "^cannot read "):
+            corpus.load_manifest()
+
+    def test_cli_manifest_option_falls_back_to_the_environment_then_the_committed_manifest(self):
+        def cache_path(*extra: str) -> str:
+            code, out, err = quietly(corpus.main, ["path", *extra])
+            self.assertEqual((code, err), (corpus.PASS, ""))
+            return out.strip()
+
+        seclists = self.tmp / "cache" / "aems" / "seclists"
+        self.assertEqual(cache_path(), str(seclists / self.committed))
+        self.assertEqual(cache_path("--manifest", str(self.explicit)), str(seclists / ("a" * 40)))
+        os.environ[corpus.MANIFEST_ENVIRONMENT] = str(self.environment)
+        self.assertEqual(cache_path(), str(seclists / ("b" * 40)))
+        self.assertEqual(cache_path("--manifest", str(self.explicit)), str(seclists / ("a" * 40)))
+
+    def test_corpus_dir_follows_the_selected_manifest(self):
+        os.environ[corpus.MANIFEST_ENVIRONMENT] = str(self.environment)
+        self.assertEqual(corpus.corpus_dir(), self.tmp / "cache" / "aems" / "seclists" / ("b" * 40))
+        os.environ[corpus.ENVIRONMENT] = str(self.tmp / "pinned")
+        self.assertEqual(corpus.corpus_dir(), self.tmp / "pinned")  # $AES_SEC_003_CORPUS names the directory
+
+
 class CorpusFetchTests(unittest.TestCase):
     def test_digest_mismatch_is_refused_and_writes_nothing(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -136,6 +213,80 @@ class CorpusFetchTests(unittest.TestCase):
             raw = corpus.read_list("db-backups", dest=Path(directory), manifest=manifest, keep_comments=True)
             self.assertNotIn("## comment", plain)
             self.assertIn("## comment", raw)
+
+
+class CorpusDigestOutcomeTests(unittest.TestCase):
+    """A digest mismatch while fetching or reading a list is indeterminate (docs: Outcomes)."""
+
+    def test_fetch_of_a_mismatched_download_is_indeterminate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest_path = write_manifest(root / "manifest.json", fake_corpus(root / "src"))
+            dest = root / "dest"
+            with mock.patch.object(corpus.urllib.request, "urlopen", return_value=io.BytesIO(b"tampered\n")):
+                code, out, err = quietly(corpus.main, ["fetch", "--dest", str(dest), "--manifest", str(manifest_path)])
+            self.assertEqual(code, corpus.INDETERMINATE)
+            self.assertEqual(out, "")
+            self.assertTrue(err.startswith("indeterminate: ") and "does not match the pinned" in err, err)
+            self.assertFalse(any(dest.rglob("*.txt")))
+
+    def test_commit_scan_reading_a_mismatched_list_is_indeterminate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            repo = new_repository(root / "repo")
+            (repo / "app.py").write_text("print('hello')\n", encoding="utf-8")
+            git(repo, "add", ".")
+            git(repo, "commit", "-q", "-m", "clean")
+            corpus_dir = root / "corpus"
+            manifest = fake_corpus(corpus_dir)
+            arguments = [str(repo), "--tree", "--corpus", str(corpus_dir), "--format", "json"]
+            with mock.patch.dict(os.environ, {corpus.MANIFEST_ENVIRONMENT: str(
+                    write_manifest(root / "manifest.json", manifest))}):
+                self.assertEqual(quietly(scan.main, arguments)[0], 0)  # control: the intact corpus passes
+                (corpus_dir / manifest.lists[0].path).write_text("swapped\n", encoding="utf-8")
+                code, out, _ = quietly(scan.main, arguments)
+            self.assertEqual(code, 2)
+            report = json.loads(out)
+            self.assertEqual(report["outcome"], "indeterminate")
+            self.assertIn("does not match its pinned SHA-256", json.dumps(report))
+
+
+class CorpusCliExitCodeTests(unittest.TestCase):
+    """``aes_sec_003_corpus.py verify``: 0 pass, 1 digest mismatch, 2 missing (module docstring)."""
+
+    def verify(self, dest: Path, manifest_path: Path) -> tuple[int, str, str]:
+        return quietly(corpus.main, ["verify", "--dest", str(dest), "--manifest", str(manifest_path)])
+
+    def test_verify_exit_codes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = fake_corpus(root / "cache")
+            manifest_path = write_manifest(root / "manifest.json", manifest)
+            code, out, err = self.verify(root / "cache", manifest_path)
+            self.assertEqual((code, err), (corpus.PASS, ""))
+            self.assertIn(f"pass: all {len(manifest.lists)} pinned SecLists files verified", out)
+
+            tampered, absent = manifest.lists[0].path, manifest.lists[1].path
+            (root / "cache" / tampered).write_text("swapped\n", encoding="utf-8")
+            code, _, err = self.verify(root / "cache", manifest_path)
+            self.assertEqual(code, corpus.VIOLATION)
+            self.assertEqual(err, f"violation: {tampered} does not match its pinned SHA-256\n")
+
+            (root / "cache" / absent).unlink()  # a mismatch and a missing list: the mismatch decides
+            code, _, err = self.verify(root / "cache", manifest_path)
+            self.assertEqual(code, corpus.VIOLATION)
+            self.assertIn(f"indeterminate: {absent} is not fetched", err)
+
+            code, out, err = self.verify(root / "empty", manifest_path)  # nothing fetched at all
+            self.assertEqual((code, out), (corpus.INDETERMINATE, ""))
+            self.assertEqual(err.count("is not fetched"), len(manifest.lists))
+            self.assertNotIn("violation", err)
+
+    def test_unreadable_manifest_is_indeterminate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            code, _, err = self.verify(Path(directory), Path(directory) / "missing.json")
+            self.assertEqual(code, corpus.INDETERMINATE)
+            self.assertTrue(err.startswith("indeterminate: cannot read "), err)
 
 
 class CommitRuleTests(unittest.TestCase):
@@ -382,6 +533,195 @@ class WorkflowRuleTests(unittest.TestCase):
         gated = HEADER + job("      - run: true\n        env:\n          K: ${{ secrets.K }}\n",
                              "    if: github.event_name != 'pull_request'\n")
         self.assertNotIn("pr-secrets", self.rules(gated, "advisory"))
+
+
+class WorkflowLintCliExitCodeTests(unittest.TestCase):
+    """``aes_sec_003_workflow_lint.py``: 0 pass, 1 violation, 2 indeterminate; --report-only exits 0."""
+
+    CLEAN = HEADER + job(f"      - uses: actions/checkout@{SHA}\n        with:\n          persist-credentials: false\n")
+    VIOLATING = HEADER + job("      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false\n")
+    UNPARSEABLE = "on: &a push\njobs: {}\n"
+
+    def lint(self, workflows: dict[str, str], *extra: str) -> tuple[int, dict]:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            (root / ".github" / "workflows").mkdir(parents=True)
+            for name, text in workflows.items():
+                (root / ".github" / "workflows" / name).write_text(text, encoding="utf-8")
+            code, out, _ = quietly(lint.main, [str(root), "--repo-name", "t/r", "--format", "json", *extra])
+        return code, json.loads(out)
+
+    def test_exit_codes_with_and_without_report_only(self):
+        cases = {
+            "clean": ({"a.yml": self.CLEAN}, 0, "pass"),
+            "violating": ({"a.yml": self.CLEAN, "b.yml": self.VIOLATING}, 1, "violation"),
+            "unparseable": ({"a.yml": self.CLEAN, "c.yml": self.UNPARSEABLE}, 2, "indeterminate"),
+            "violating and unparseable": ({"b.yml": self.VIOLATING, "c.yml": self.UNPARSEABLE}, 2, "indeterminate"),
+        }
+        for label, (workflows, expected_code, expected_outcome) in cases.items():
+            with self.subTest(label):
+                code, report = self.lint(workflows)
+                self.assertEqual((code, report["outcome"]), (expected_code, expected_outcome))
+                self.assertEqual(report["workflows"], len(workflows))
+                code, report = self.lint(workflows, "--report-only")
+                self.assertEqual((code, report["outcome"]), (0, expected_outcome))  # outcome kept, exit 0
+
+    def test_violation_detail_reaches_the_report(self):
+        _, report = self.lint({"b.yml": self.VIOLATING})
+        self.assertEqual({(f["severity"], f["rule"]) for f in report["findings"]}, {("violation", "unpinned-action")})
+
+
+ACTION_STUB = """import json, os, sys
+from pathlib import Path
+name = Path(sys.argv[0]).stem
+with open(os.environ["STUB_LOG"], "a", encoding="utf-8") as log:
+    log.write(json.dumps([name, sys.argv[1:], os.environ.get("AES_SEC_003_CORPUS")]) + "\\n")
+if "--report-only" in sys.argv:
+    sys.exit(0)
+print(name + " report")
+sys.exit(json.loads(os.environ["STUB_EXITS"]).get(name, 0))
+"""
+CHECK_SCRIPTS = ("aes_sec_003_corpus", "aes_sec_003_commit_scan", "aes_sec_003_workflow_lint")
+
+
+class CompositeActionTests(unittest.TestCase):
+    """The composite action's step script, run as GitHub runs ``shell: bash`` (``-eo pipefail``).
+
+    The three check scripts are stubs with chosen exit codes, so each case isolates the action's own
+    logic: a failing check never aborts the step, unusable bases fall back to a tree scan, an invalid
+    mode is refused, and enforce exits with the worst status.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        document = lint.load_workflow((ROOT / ".github/actions/aes-sec-003/action.yml").read_text(encoding="utf-8"))
+        cls.script = document["runs"]["steps"][0]["run"]
+        cls.inputs = document["runs"]["steps"][0]["env"]
+
+    def setUp(self):
+        self._dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._dir.cleanup)
+        self.root = Path(self._dir.name)
+        action = self.root / "aems" / ".github" / "actions" / "aes-sec-003"
+        action.mkdir(parents=True)
+        self.action_path = action
+        (self.root / "aems" / "scripts").mkdir()
+        for name in CHECK_SCRIPTS:
+            (self.root / "aems" / "scripts" / f"{name}.py").write_text(ACTION_STUB, encoding="utf-8")
+        self.repo = new_repository(self.root / "repo")
+        (self.repo / "a.txt").write_text("a\n", encoding="utf-8")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-q", "-m", "a")
+        self.head = git(self.repo, "rev-parse", "HEAD")
+        self.runs = 0
+
+    def run_step(self, mode="report-only", base="", exits=None, waivers="", repository="", script=None):
+        """Run the step; return (exit status, stdout, outcomes.md lines, GITHUB_OUTPUT text, stub calls)."""
+        self.runs += 1
+        work = self.root / f"run{self.runs}"
+        work.mkdir()
+        step = work / "step.sh"
+        step.write_text(script if script is not None else self.script, encoding="utf-8")
+        env = {
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(work),
+            "GITHUB_ACTION_PATH": str(self.action_path), "GITHUB_OUTPUT": str(work / "github-output"),
+            "GITHUB_STEP_SUMMARY": str(work / "summary.md"), "GITHUB_REPOSITORY": "dlworrell/demo",
+            "RUNNER_TEMP": str(work), "STUB_LOG": str(work / "calls.jsonl"), "STUB_EXITS": json.dumps(exits or {}),
+            "AEMS_SCAN_ROOT": str(self.repo), "AEMS_REPOSITORY": repository, "AEMS_BASE": base,
+            "AEMS_HEAD": "HEAD", "AEMS_WAIVERS": waivers, "AEMS_MODE": mode, "AEMS_OUTPUT_DIRECTORY": str(work / "out"),
+        }
+        process = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", str(step)], cwd=work, env=env,
+                                 capture_output=True, text=True, timeout=120)
+        outcomes = work / "out" / "outcomes.md"
+        output = work / "github-output"
+        calls = work / "calls.jsonl"
+        self.summary = (work / "summary.md").read_text(encoding="utf-8") if (work / "summary.md").exists() else ""
+        return (process.returncode, process.stdout,
+                outcomes.read_text(encoding="utf-8").splitlines() if outcomes.exists() else [],
+                output.read_text(encoding="utf-8") if output.exists() else "",
+                [json.loads(line) for line in calls.read_text(encoding="utf-8").splitlines()] if calls.exists() else [])
+
+    def test_step_reads_every_input_it_declares(self):
+        self.assertEqual(set(self.inputs), {"AEMS_SCAN_ROOT", "AEMS_REPOSITORY", "AEMS_BASE", "AEMS_HEAD",
+                                            "AEMS_WAIVERS", "AEMS_MODE", "AEMS_OUTPUT_DIRECTORY"})
+
+    def test_failing_checks_do_not_abort_the_step_under_bash_e(self):
+        code, _, outcomes, output, calls = self.run_step(exits={"aes_sec_003_commit_scan": 1,
+                                                                "aes_sec_003_workflow_lint": 2})
+        self.assertEqual(code, 0)
+        self.assertEqual(outcomes, ["- **corpus**: pass (exit 0, mode report-only)",
+                                    "- **tree scan**: violation (exit 1, mode report-only)",
+                                    "- **workflow lint**: indeterminate (exit 2, mode report-only)"])
+        self.assertEqual(output, "outcome=indeterminate\n")
+        self.assertEqual([c[0] for c in calls], ["aes_sec_003_corpus"] + ["aes_sec_003_commit_scan"] * 3
+                         + ["aes_sec_003_workflow_lint"] * 3)
+        self.assertEqual({c[2] for c in calls}, {str(self.root / f"run{self.runs}" / "aems-aes-sec-003-corpus")})
+        self.assertTrue(self.summary.startswith("## AES-SEC-003: indeterminate (report-only)\n"))
+        # Control: without the step's `set +e`, the first failing check would abort it (the bug fixed).
+        code, _, outcomes, output, calls = self.run_step(
+            exits={"aes_sec_003_commit_scan": 1}, script=self.script.replace("set +e -uo pipefail", "set -uo pipefail"))
+        self.assertNotEqual(code, 0)
+        self.assertEqual((len(outcomes), output), (1, ""))
+        self.assertNotIn("aes_sec_003_workflow_lint", [c[0] for c in calls])
+
+    def test_failed_corpus_fetch_is_recorded_and_the_checks_still_run(self):
+        code, _, outcomes, output, calls = self.run_step(exits={"aes_sec_003_corpus": 2})
+        self.assertEqual(code, 0)
+        self.assertEqual(outcomes[0], "- **corpus**: indeterminate (exit 2, mode report-only)")
+        self.assertEqual(len(outcomes), 3)
+        self.assertEqual(output, "outcome=indeterminate\n")
+
+    def test_unusable_bases_fall_back_to_a_tree_scan(self):
+        cases = {"empty": "", "all zero": "0" * 40, "unknown commit": "f" * 40, "not a SHA": "main",
+                 "short SHA": self.head[:12]}
+        for label, base in cases.items():
+            with self.subTest(label):
+                code, _, outcomes, _, calls = self.run_step(base=base)
+                self.assertEqual(code, 0)
+                self.assertEqual(outcomes[1], "- **tree scan**: pass (exit 0, mode report-only)")
+                scans = [c[1] for c in calls if c[0] == "aes_sec_003_commit_scan"]
+                self.assertTrue(all("--tree" in a and "--base" not in a for a in scans), scans)
+        code, _, outcomes, _, calls = self.run_step(base=self.head)
+        self.assertEqual(outcomes[1], "- **commit scan**: pass (exit 0, mode report-only)")
+        scan_args = [c[1] for c in calls if c[0] == "aes_sec_003_commit_scan"][0]
+        self.assertEqual(scan_args, [str(self.repo), "--repo-name", "dlworrell/demo", "--base", self.head,
+                                     "--head", "HEAD", "--format", "json"])
+
+    def test_invalid_mode_is_refused_before_any_check(self):
+        for mode in ("enforcing", "", "Enforce"):
+            with self.subTest(mode=mode):
+                code, stdout, outcomes, output, calls = self.run_step(mode=mode)
+                self.assertEqual(code, 2)
+                self.assertIn("::error title=AES-SEC-003::mode must be report-only or enforce", stdout)
+                self.assertEqual((outcomes, output, calls), ([], "", []))
+
+    def test_enforce_exits_with_the_worst_status(self):
+        cases = [
+            ({}, 0, "pass"),
+            ({"aes_sec_003_commit_scan": 1}, 1, "violation"),
+            ({"aes_sec_003_workflow_lint": 2}, 2, "indeterminate"),
+            ({"aes_sec_003_commit_scan": 1, "aes_sec_003_workflow_lint": 2}, 2, "indeterminate"),
+            ({"aes_sec_003_corpus": 3}, 2, "indeterminate"),  # any status above 1 counts as 2
+        ]
+        for exits, expected, outcome in cases:
+            with self.subTest(exits=exits):
+                code, _, outcomes, output, _ = self.run_step(mode="enforce", exits=exits)
+                self.assertEqual(code, expected)
+                self.assertEqual(output, f"outcome={outcome}\n")
+                self.assertEqual(len(outcomes), 3)
+                self.assertTrue(all(line.endswith(", mode enforce)") for line in outcomes))
+                code, _, _, output, _ = self.run_step(mode="report-only", exits=exits)
+                self.assertEqual((code, output), (0, f"outcome={outcome}\n"))
+        self.assertIn("- **corpus**: indeterminate (exit 3, mode enforce)", self.run_step("enforce", exits={
+            "aes_sec_003_corpus": 3})[2])
+
+    def test_waivers_and_repository_name_reach_the_commit_scan(self):
+        _, _, _, _, calls = self.run_step(waivers="docs/w.json", repository="dlworrell/other")
+        scan_args = [c[1] for c in calls if c[0] == "aes_sec_003_commit_scan"][0]
+        self.assertEqual(scan_args, [str(self.repo), "--repo-name", "dlworrell/other", "--waivers",
+                                     f"{self.repo}/docs/w.json", "--tree", "--format", "json"])
+        lint_args = [c[1] for c in calls if c[0] == "aes_sec_003_workflow_lint"][0]
+        self.assertEqual(lint_args, [str(self.repo), "--repo-name", "dlworrell/other", "--format", "json"])
 
 
 class AemsBaselineTests(unittest.TestCase):
