@@ -35,7 +35,7 @@ class FakeGitHub:
     """Commit graph: a topic merged into dev-daily (t1) promoted (p1) and released (r1); t2 only on fitment."""
 
     def __init__(self, contains=None, branches=True, open_pulls=None, fail=None, mergeable="clean",
-                 promotions=None, candidates=None, checks=None):
+                 promotions=None, candidates=None, checks=None, detail=None):
         self.contains = contains if contains is not None else {
             ("t1", "fitment"), ("t1", "main"), ("t1", "v1.0.0"), ("t1", "p1"), ("t1", "r1"),
             ("t2", "fitment"), ("t2", "p2")}
@@ -45,6 +45,7 @@ class FakeGitHub:
             pull(7, "main", "dependabot/pip/x", user="dependabot[bot]")]
         self.fail = fail            # path fragment whose GET raises GitHubError(500)
         self.mergeable = mergeable
+        self.detail = detail or {}  # overrides for GET /pulls/N (draft, head)
         self.checks = checks if checks is not None else [check("fitment/source"), check("fitment")]
         self.promotions = promotions if promotions is not None else [
             pull(4, "fitment", "dev-daily", "2026-10-30T06:00:00Z", "p1"),
@@ -71,7 +72,7 @@ class FakeGitHub:
                 return {"ahead_by": 2}
             return {"status": "ahead" if (base, head) in self.contains else "diverged"}
         if path.startswith(f"/repos/{REPO}/pulls/"):
-            return {"mergeable_state": self.mergeable, "head": {"sha": HEAD}}
+            return {"mergeable_state": self.mergeable, "head": {"sha": HEAD}, "draft": False, **self.detail}
         if "/check-runs?" in path:
             return {"check_runs": self.checks}
         raise AssertionError(path)
@@ -147,6 +148,88 @@ class PipelineBoardTests(unittest.TestCase):
         self.assertIn("fitment held: open reviewer findings", pb.render([pb.inspect(gh, REPO, NOW)], NOW))
         hosted = FakeGitHub(mergeable="blocked")
         self.assertIn("inspect hosted checks, reviews", pb.render([pb.inspect(hosted, REPO, NOW)], NOW))
+
+    def test_every_promotion_and_candidate_status_branch(self):
+        # Fixes #196: each outcome of _promotion_status and _gate_reason, rendered exactly.
+        commit = f"[`{HEAD[:12]}`](https://github.com/{REPO}/commit/{HEAD}): "
+        gate = f"https://github.com/{REPO}/runs/53"
+        source, ok_gate = check("fitment/source"), check("fitment")
+        promotion, candidate = pull(10, "fitment", "dev-daily"), pull(8, "main", "fitment")
+
+        def held(summary):
+            return [source, check("fitment", conclusion="failure", summary=summary, run_id=53)]
+
+        cases = [
+            # (label, pull request, FakeGitHub arguments, expected status)
+            ("head is not a SHA", candidate, {"detail": {"head": {"sha": "fitment"}}},
+             "cannot verify the candidate SHA; refresh GitHub"),
+            ("head SHA missing", promotion, {"detail": {"head": None}},
+             "cannot verify the candidate SHA; refresh GitHub"),
+            ("source check failed", promotion,
+             {"checks": [check("fitment/source", conclusion="failure", run_id=52)]},
+             commit + f"Ring 0 [`fitment/source`](https://github.com/{REPO}/runs/52) did not pass"),
+            ("source check running", promotion, {"checks": [dict(source, status="in_progress")]},
+             commit + "waiting on Ring 0 `fitment/source`; inspect the Fitment Cycle"),
+            ("gate not reported", candidate, {"checks": [source]},
+             commit + "waiting on Ring 0 `fitment`; inspect the Fitment Cycle"),
+            ("gate held on hosted checks", candidate, {"checks": held("- Tests: 2 failing.")},
+             commit + f"fitment held: hosted checks ([last fitment gate]({gate}))"),
+            ("gate held on review", candidate, {"checks": held("- Review: unavailable (HTTP 529).")},
+             commit + f"fitment held: review unavailable ([last fitment gate]({gate}))"),
+            ("gate held on everything", candidate,
+             {"checks": held("- Tests: 1 failing.\n- Review: unavailable.\n"
+                             "- Open blocker or major fitment issues: #10.")},
+             commit + "fitment held: hosted checks, review unavailable, open reviewer findings "
+             f"([last fitment gate]({gate}))"),
+            ("gate held for another reason", candidate, {"checks": held("Something else.")},
+             commit + f"fitment held: inspect the Ring 0 gate ([last fitment gate]({gate}))"),
+            ("draft promotion", promotion, {"detail": {"draft": True}},
+             commit + "draft; the owner must mark it ready"),
+            ("draft candidate", candidate, {"detail": {"draft": True}},
+             commit + "draft; the owner must mark it ready"),
+            ("merge conflict", promotion, {"mergeable": "dirty"},
+             commit + "merge conflict; resolve it before promotion"),
+            ("behind", candidate, {"mergeable": "behind"},
+             commit + "behind the base branch; inspect GitHub’s update requirement"),
+            ("clean promotion", promotion, {},
+             commit + "ready to merge; owner action"),
+            ("clean candidate", candidate, {},
+             commit + f"ready to merge; owner action ([fitment review](https://github.com/{REPO}/runs/51))"),
+            ("blocked candidate", candidate, {"mergeable": "blocked"},
+             commit + "Ring 0 gates passed; inspect hosted checks, reviews, or other GitHub merge requirements"
+             f" ([fitment review](https://github.com/{REPO}/runs/51))"),
+        ]
+        for label, pr, arguments, expected in cases:
+            arguments.setdefault("checks", [source, ok_gate])
+            with self.subTest(label):
+                status = pb.inspect(FakeGitHub(open_pulls=[pr], **arguments), REPO, NOW)
+                entry = (status.open_promotion + status.open_candidate)[0]
+                self.assertEqual(entry["gate_status"], expected)
+                kind = ("promotion" if pr["base"]["ref"] == "fitment" else "release candidate")
+                arrow = "(dev-daily → fitment)" if kind == "promotion" else "(fitment → main)"
+                self.assertIn(f"- **{REPO}** {kind} [#{pr['number']}](https://github.com/{REPO}/pull/"
+                              f"{pr['number']}) {arrow}: {expected}\n", pb.render([status], NOW))
+
+    def test_fitment_gate_without_an_open_candidate(self):
+        # Fixes #196: the fitment-branch line when commits wait for main but no candidate PR is open.
+        commit = f"[`{HEAD[:12]}`](https://github.com/{REPO}/commit/{HEAD}): "
+        prefix = f"- **{REPO}**: 2 commit(s) on fitment are not on main yet; " + commit
+        cases = [
+            ("passed", [check("fitment", run_id=54)],
+             "Ring 0 fitment review passed; waiting for the release-candidate PR to open "
+             f"([last fitment gate](https://github.com/{REPO}/runs/54))"),
+            ("held on hosted checks", [check("fitment", conclusion="failure", summary="- Tests: 1", run_id=54)],
+             f"fitment held: hosted checks ([last fitment gate](https://github.com/{REPO}/runs/54))"),
+            ("held on review", [check("fitment", conclusion="failure", summary="- Review: 529", run_id=54)],
+             f"fitment held: review unavailable ([last fitment gate](https://github.com/{REPO}/runs/54))"),
+            ("not reported", [], "waiting on Ring 0 `fitment`; inspect the Fitment Cycle"),
+            ("wrong app", [check("fitment", app=15368)], "waiting on Ring 0 `fitment`; inspect the Fitment Cycle"),
+        ]
+        for label, checks, expected in cases:
+            with self.subTest(label):
+                status = pb.inspect(FakeGitHub(open_pulls=[], checks=checks), REPO, NOW)
+                self.assertEqual(status.fitment_gate, commit + expected)
+                self.assertIn(prefix + expected + "\n", pb.render([status], NOW))
 
     def test_missing_branches_are_reported_not_raised(self):
         status = pb.inspect(FakeGitHub(branches=False), REPO, NOW)
