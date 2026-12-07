@@ -196,6 +196,44 @@ class CorpusDigestOutcomeTests(unittest.TestCase):
             self.assertIn("does not match its pinned SHA-256", json.dumps(report))
 
 
+class CorpusCliExitCodeTests(unittest.TestCase):
+    """``aes_sec_003_corpus.py verify``: 0 pass, 1 digest mismatch, 2 missing (module docstring)."""
+
+    def verify(self, dest: Path, manifest_path: Path) -> tuple[int, str, str]:
+        return quietly(corpus.main, ["verify", "--dest", str(dest), "--manifest", str(manifest_path)])
+
+    def test_verify_exit_codes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = fake_corpus(root / "cache")
+            manifest_path = write_manifest(root / "manifest.json", manifest)
+            code, out, err = self.verify(root / "cache", manifest_path)
+            self.assertEqual((code, err), (corpus.PASS, ""))
+            self.assertIn(f"pass: all {len(manifest.lists)} pinned SecLists files verified", out)
+
+            tampered, absent = manifest.lists[0].path, manifest.lists[1].path
+            (root / "cache" / tampered).write_text("swapped\n", encoding="utf-8")
+            code, _, err = self.verify(root / "cache", manifest_path)
+            self.assertEqual(code, corpus.VIOLATION)
+            self.assertEqual(err, f"violation: {tampered} does not match its pinned SHA-256\n")
+
+            (root / "cache" / absent).unlink()  # a mismatch and a missing list: the mismatch decides
+            code, _, err = self.verify(root / "cache", manifest_path)
+            self.assertEqual(code, corpus.VIOLATION)
+            self.assertIn(f"indeterminate: {absent} is not fetched", err)
+
+            code, out, err = self.verify(root / "empty", manifest_path)  # nothing fetched at all
+            self.assertEqual((code, out), (corpus.INDETERMINATE, ""))
+            self.assertEqual(err.count("is not fetched"), len(manifest.lists))
+            self.assertNotIn("violation", err)
+
+    def test_unreadable_manifest_is_indeterminate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            code, _, err = self.verify(Path(directory), Path(directory) / "missing.json")
+            self.assertEqual(code, corpus.INDETERMINATE)
+            self.assertTrue(err.startswith("indeterminate: cannot read "), err)
+
+
 class CommitRuleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -440,6 +478,42 @@ class WorkflowRuleTests(unittest.TestCase):
         gated = HEADER + job("      - run: true\n        env:\n          K: ${{ secrets.K }}\n",
                              "    if: github.event_name != 'pull_request'\n")
         self.assertNotIn("pr-secrets", self.rules(gated, "advisory"))
+
+
+class WorkflowLintCliExitCodeTests(unittest.TestCase):
+    """``aes_sec_003_workflow_lint.py``: 0 pass, 1 violation, 2 indeterminate; --report-only exits 0."""
+
+    CLEAN = HEADER + job(f"      - uses: actions/checkout@{SHA}\n        with:\n          persist-credentials: false\n")
+    VIOLATING = HEADER + job("      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false\n")
+    UNPARSEABLE = "on: &a push\njobs: {}\n"
+
+    def lint(self, workflows: dict[str, str], *extra: str) -> tuple[int, dict]:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            (root / ".github" / "workflows").mkdir(parents=True)
+            for name, text in workflows.items():
+                (root / ".github" / "workflows" / name).write_text(text, encoding="utf-8")
+            code, out, _ = quietly(lint.main, [str(root), "--repo-name", "t/r", "--format", "json", *extra])
+        return code, json.loads(out)
+
+    def test_exit_codes_with_and_without_report_only(self):
+        cases = {
+            "clean": ({"a.yml": self.CLEAN}, 0, "pass"),
+            "violating": ({"a.yml": self.CLEAN, "b.yml": self.VIOLATING}, 1, "violation"),
+            "unparseable": ({"a.yml": self.CLEAN, "c.yml": self.UNPARSEABLE}, 2, "indeterminate"),
+            "violating and unparseable": ({"b.yml": self.VIOLATING, "c.yml": self.UNPARSEABLE}, 2, "indeterminate"),
+        }
+        for label, (workflows, expected_code, expected_outcome) in cases.items():
+            with self.subTest(label):
+                code, report = self.lint(workflows)
+                self.assertEqual((code, report["outcome"]), (expected_code, expected_outcome))
+                self.assertEqual(report["workflows"], len(workflows))
+                code, report = self.lint(workflows, "--report-only")
+                self.assertEqual((code, report["outcome"]), (0, expected_outcome))  # outcome kept, exit 0
+
+    def test_violation_detail_reaches_the_report(self):
+        _, report = self.lint({"b.yml": self.VIOLATING})
+        self.assertEqual({(f["severity"], f["rule"]) for f in report["findings"]}, {("violation", "unpinned-action")})
 
 
 class AemsBaselineTests(unittest.TestCase):
