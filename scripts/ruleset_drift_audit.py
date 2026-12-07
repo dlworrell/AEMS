@@ -20,7 +20,10 @@ For every repository in ``config/fitment.json`` it also checks the
 ``protect-integration-branches`` ruleset and the same effective rules on
 ``dev-daily`` and ``fitment``. On every branch it compares the required status
 checks with ``config/required-checks.json`` by context and by the App
-(integration ID) that must report each one.
+(integration ID) that must report each one. That file keys the default branch
+as ``main`` whatever the branch is called (``require-ci-main`` targets
+``~DEFAULT_BRANCH``), so a default branch named ``master`` is compared with the
+``main`` entry.
 
 Public scope. The report is published, so the audit covers public
 repositories only. A repository GitHub reports as private, or that answers 404

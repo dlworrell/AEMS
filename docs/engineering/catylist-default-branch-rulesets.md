@@ -255,7 +255,7 @@ For every public `protected` inventory entry it checks:
 - the default branch's effective rules include deletion, non_fast_forward, required_signatures and a merge-commit-only pull_request rule, and never `required_linear_history`;
 - merge commits are on, and squash and rebase merges are off.
 
-For repositories in `config/fitment.json` it also checks `protect-integration-branches` and the same rules on `dev-daily` and `fitment`. On every branch it compares the required status checks with `config/required-checks.json`. A check matches only when both its context and the App (integration ID) that must report it match.
+For repositories in `config/fitment.json` it also checks `protect-integration-branches` and the same rules on `dev-daily` and `fitment`. On every branch it compares the required status checks with `config/required-checks.json`. A check matches only when both its context and the App (integration ID) that must report it match. The default branch is compared with that file's `main` entry whatever the branch is called (a `master` default branch uses `main`), as `require-ci-main` targets the default branch.
 
 ### Outcomes
 

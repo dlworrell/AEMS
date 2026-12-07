@@ -167,6 +167,24 @@ class BaselineAndDriftTests(_Case):
                 self.assertEqual(self.result_json()["outcome"], "drift")
                 self.assertIn(expected, out)
 
+    def test_default_branch_not_named_main_uses_the_main_entry(self):
+        # config/required-checks.json keys the default branch as "main" whatever it is called.
+        gh = FakeGitHub()
+        gh.meta["default_branch"] = "master"
+        gh.rules["master"] = gh.rules.pop("main")
+        code, out, _, _ = self.run_audit(gh, "--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertIn("/repos/dlworrell/demo/rules/branches/master?per_page=100", gh.requests)
+        self.assertNotIn("/repos/dlworrell/demo/rules/branches/main?per_page=100", gh.requests)
+        gh = FakeGitHub()
+        gh.meta["default_branch"] = "master"
+        gh.rules["master"] = gh.rules.pop("main")
+        gh.rules["master"][4] = checks("lint")
+        code, out, _, _ = self.run_audit(gh, "--dry-run")
+        self.assertEqual(code, 1)
+        self.assertIn("master: required checks differ from config/required-checks.json "
+                      "(missing build (app 15368); unexpected lint (app 15368))", out)
+
     def test_missing_required_check_alone(self):
         self.required.write_text(json.dumps(required(**{"dev-daily": ["verify"]})))
         code, out, _, _ = self.run_audit(FakeGitHub(), "--dry-run")
