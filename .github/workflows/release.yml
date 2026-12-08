@@ -51,10 +51,18 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
-            echo "::error::Tag v$VERSION already exists; release tags are immutable."
-            exit 1
-          fi
+          # --exit-code returns 2 only when no ref matches. Any other non-zero
+          # status (network, auth, a bad remote) means the answer is unknown,
+          # so it refuses rather than reading the failure as "tag absent".
+          status=0
+          git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null || status=$?
+          case "$status" in
+            0) echo "::error::Tag v$VERSION already exists; release tags are immutable."
+               exit 1 ;;
+            2) echo "Tag v$VERSION does not exist yet." ;;
+            *) echo "::error::git ls-remote failed (exit $status); cannot tell whether v$VERSION exists, so the release is refused."
+               exit 1 ;;
+          esac
       - name: Run tests
         run: python3 -m unittest discover -s tests -v
       - name: Record the tested commit
