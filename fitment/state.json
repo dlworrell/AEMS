@@ -486,7 +486,7 @@
     "dlworrell/openCUDA:fitment/source:afdec1a2743ccf341cca3473da3573f6e6e0c6d2": "success:fitment \u2192 main is the ADR-0013 promotion path:fbbeebe891f2",
     "dlworrell/openCUDA:fitment/source:d596cabed74d48e90d7f13d9dc435ec741e71aec": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:5b33f73fad2d",
     "dlworrell/openCUDA:fitment:15e6416884fa00675483f6c92dda0028312b9d37": "failure:Not ready for release:435d6de45571",
-    "dlworrell/openCUDA:fitment:2ad41dfb4e4d01aa12996c3b8aca3d05e4664456": "success:Ready for release:cd541043bc54",
+    "dlworrell/openCUDA:fitment:2ad41dfb4e4d01aa12996c3b8aca3d05e4664456": "success:Ready for release:3938cbfdfb4f",
     "dlworrell/openCUDA:fitment:6a33ba6ad41bda5de235fcee55e1d80e5024c9df": "success:Ready for release:c4c15bcd1117",
     "dlworrell/openCUDA:fitment:736cdba879ace9c3f7c9333bccff66df4ff69798": "success:Ready for release:97fcd810bb45",
     "dlworrell/openCUDA:fitment:afdec1a2743ccf341cca3473da3573f6e6e0c6d2": "success:Ready for release:8cf91105b829",
