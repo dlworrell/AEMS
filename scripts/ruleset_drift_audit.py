@@ -20,7 +20,10 @@ For every repository in ``config/fitment.json`` it also checks the
 ``protect-integration-branches`` ruleset and the same effective rules on
 ``dev-daily`` and ``fitment``. On every branch it compares the required status
 checks with ``config/required-checks.json`` by context and by the App
-(integration ID) that must report each one.
+(integration ID) that must report each one. That file keys the default branch
+as ``main`` whatever the branch is called (``require-ci-main`` targets
+``~DEFAULT_BRANCH``), so a default branch named ``master`` is compared with the
+``main`` entry.
 
 Public scope. The report is published, so the audit covers public
 repositories only. A repository GitHub reports as private, or that answers 404
@@ -41,15 +44,24 @@ Issue handling. The audit only ever touches an open issue that starts with its
 own marker line (``ISSUE_MARKER``) and whose number is not preserved. Issue
 #170, the evidence of the first, unsafe version of this audit, is always
 preserved (``--preserve-issue`` adds more). The audit never edits, comments on
-or closes a preserved issue.
+or closes a preserved issue. A ``--repos`` run audits only part of the
+inventory, so, like ``--dry-run``, it never opens, updates or closes the issue;
+a ``--repos`` filter that matches no protected repository is an error.
 
 Outcome, also written to ``--result-json``: clean (exit 0), drift (exit 1),
-unverified (exit 3), error (exit 2: unusable input, a GitHub error, a failed
-report write or a failed issue update). The result file is removed at start and
-written only once the outcome is terminal, so it never holds a stale outcome:
-any failure leaves ``{"outcome": "error"}``, or no file at all if the file
-itself cannot be written. A missing result file means error. Standard library
-only.
+unverified (exit 3), error (exit 2). A repository that cannot be audited,
+including one whose GitHub requests fail, is reported as unverified (exit 3),
+never as error. Exit 2 is only for unusable configuration or inventory, a
+failure to read the inventory, a failed report write or a failed issue update.
+
+The result file is removed at start and written only once the outcome is
+terminal, so it never holds a stale outcome: any failure leaves
+``{"outcome": "error"}``, or no file at all if the file itself cannot be
+written. A missing result file means error. If an earlier result file cannot
+be removed (for example in a read-only directory), it is overwritten with
+``{"outcome": "error"}`` and the run exits 2 without auditing. Only a file that
+can be neither removed nor overwritten survives; its outcome then disagrees
+with exit status 2, and the workflow publishes error. Standard library only.
 """
 from __future__ import annotations
 
@@ -289,7 +301,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--fitment-config", type=Path, default=DEFAULT_FITMENT)
     parser.add_argument("--required-checks", type=Path, default=DEFAULT_REQUIRED)
-    parser.add_argument("--repos", default="", help="optional comma-separated filter")
+    parser.add_argument("--repos", default="",
+                        help="optional comma-separated filter; a filtered run never touches the issue")
     parser.add_argument("--issue-repository", default="dlworrell/AEMS")
     parser.add_argument("--preserve-issue", type=int, action="append", default=[],
                         help="an issue number the audit must never touch (repeatable; #170 always is)")
@@ -324,8 +337,8 @@ def main(argv: list[str] | None = None, *, reader: Client | None = None, writer:
         try:
             args.result_json.unlink(missing_ok=True)
         except OSError:
-            print("error: could not reset the result file", file=sys.stderr)
-            return EXIT_CODES["error"]
+            # Not removable: overwrite it with error so an earlier outcome cannot survive this run.
+            return _fail(args, "could not reset the result file")
     # No exception text reaches any sink: messages from input validation can name repositories.
     try:
         adopted = cr.load_adopted(args.fitment_config)
@@ -343,6 +356,8 @@ def main(argv: list[str] | None = None, *, reader: Client | None = None, writer:
     wanted = {r.strip().lower() for r in args.repos.split(",") if r.strip()}
     if wanted:
         repos = [r for r in repos if r.lower() in wanted]
+        if not repos:
+            return _fail(args, "--repos matched no protected repository in the inventory")
     audits = [audit_repository(reader, repo, adopted=repo.lower() in adopted, required=required)
               for repo in repos]
     body = render(audits)
@@ -350,7 +365,10 @@ def main(argv: list[str] | None = None, *, reader: Client | None = None, writer:
     print(body)
     if not _write(args.output, body):
         return _fail(args, "the report was not written")
-    if not args.dry_run:
+    if wanted and not args.dry_run:
+        # A partial audit can neither prove the inventory clean nor describe all of its drift.
+        print("issue skipped (--repos audits only part of the inventory)")
+    elif not args.dry_run:
         writer = writer or GitHubClient(os.environ.get("ISSUE_TOKEN") or os.environ.get("GITHUB_TOKEN"),
                                         agent="aems-ruleset-audit")
         preserved = PRESERVED_ISSUES | frozenset(args.preserve_issue)

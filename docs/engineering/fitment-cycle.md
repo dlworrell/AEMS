@@ -31,7 +31,7 @@ repository in `config/fitment.json` it:
 | Step | Result |
 |---|---|
 | Source rules | `fitment/source` on open pull requests: into `fitment` only from `dev-daily`, into `main` only from `fitment` |
-| Fixes | A `fitment` issue closes when a commit with `Fixes #N` reaches `fitment` |
+| Fixes | A `fitment` issue closes when a commit with `Fixes #N` reaches `fitment` (see [What closes a fitment issue](#what-closes-a-fitment-issue)) |
 | Review | The [fitment reviewer](../../prompts/fitment-reviewer.md) reads the `fitment` commits not reviewed yet (file names, patches and commit messages; never runs code) |
 | Findings | One issue per finding, labelled `fitment`, its severity and its kind, assigned to whoever last changed the file, and never filed twice while open |
 | Follow-ups | A `minor` finding in a file changed by a commit that says `Fixes #N` for a `fitment` issue becomes a comment on #N, not a new issue, and is never posted twice. `blocker` and `major` findings always get their own issue. Follow-ups do not hold the gate |
@@ -59,10 +59,39 @@ only from a branch a ruleset protects from deletion (`protect-integration-branch
 otherwise merging it would let "delete branch on merge" remove `dev-daily` or
 `fitment`, as happened once in the atarix trial.
 
+## What closes a fitment issue
+
+| How | Who closes it | When |
+|---|---|---|
+| A commit whose message says `Fixes #N` reaches `fitment` | the fitment cycle, as completed, with a comment naming the commit | the first cycle after the promotion merges (cycles run at :15 and :45) |
+| The finding is wrong | the owner, as not planned | after someone says why on the issue |
+| The fix landed without a closing keyword | the owner, as completed, with a comment naming the fix commit | by hand |
+
+What the cycle recognises:
+
+- `Fixes`, `Closes` or `Resolves` in any tense (`fix`, `fixed`, `close`, `closed`, ...), any case, optionally
+  followed by a colon: `Fixes #12`, `fixes: #12`.
+- A list after one keyword closes every issue in it: `Fixes #12, #13 and #14`.
+- A reference to another repository (`Fixes owner/repo#12`) never closes an issue here.
+
+Where it looks: the commits in `<default>...fitment` (fixes not released yet), and `fitment`'s own history back
+to the creation of the oldest open issue, at most 500 commits. The second source matters when the owner merges a
+promotion and the release candidate before a cycle runs: the fix is then on the default branch, outside
+`<default>...fitment`, and before 2026-12-07 its issue stayed open for good.
+
+GitHub's own closing keywords are not what closes these issues. GitHub acts only when a commit reaches the
+default branch (`main`), which here is release time. The cycle closes the issue earlier, when the fix reaches
+`fitment`.
+
+Minor findings never hold the gate, so nothing forces anyone to look at them. Every run summary therefore has an
+**Open fitment issues** table: per repository, how many are open and the age of the oldest, marked *stale* past
+14 days. Before that table existed, 79 minor findings across 14 repositories had sat open for up to 39 days
+with no fix started (owner review, 2026-12-07).
+
 ## For contributors
 
 1. Cut your branch from `dev-daily` (`git switch --no-track -c fix/42-short origin/dev-daily`) and open your pull request into `dev-daily`.
-2. If the fitment review assigns you an issue, fix it on `fix/<issue>-<slug>` into `dev-daily` with `Fixes #<issue>` in the fix commit's message.
+2. If the fitment review assigns you an issue, fix it on `fix/<issue>-<slug>` into `dev-daily` with `Fixes #<issue>` in the fix commit's message. Until the AEMS release that adds list parsing reaches `main` (the cycle runs from `main`), put each `Fixes #N` on its own line.
 3. If a finding is wrong, say why on the issue. The owner closes it as not planned.
 4. A minor follow-up posted on an issue you fixed is advisory: address it in a later change to that file, or file an issue if it should be tracked on its own.
 

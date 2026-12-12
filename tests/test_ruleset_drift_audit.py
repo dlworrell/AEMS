@@ -14,6 +14,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -166,6 +167,24 @@ class BaselineAndDriftTests(_Case):
                 self.assertEqual(code, 1)
                 self.assertEqual(self.result_json()["outcome"], "drift")
                 self.assertIn(expected, out)
+
+    def test_default_branch_not_named_main_uses_the_main_entry(self):
+        # config/required-checks.json keys the default branch as "main" whatever it is called.
+        gh = FakeGitHub()
+        gh.meta["default_branch"] = "master"
+        gh.rules["master"] = gh.rules.pop("main")
+        code, out, _, _ = self.run_audit(gh, "--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertIn("/repos/dlworrell/demo/rules/branches/master?per_page=100", gh.requests)
+        self.assertNotIn("/repos/dlworrell/demo/rules/branches/main?per_page=100", gh.requests)
+        gh = FakeGitHub()
+        gh.meta["default_branch"] = "master"
+        gh.rules["master"] = gh.rules.pop("main")
+        gh.rules["master"][4] = checks("lint")
+        code, out, _, _ = self.run_audit(gh, "--dry-run")
+        self.assertEqual(code, 1)
+        self.assertIn("master: required checks differ from config/required-checks.json "
+                      "(missing build (app 15368); unexpected lint (app 15368))", out)
 
     def test_missing_required_check_alone(self):
         self.required.write_text(json.dumps(required(**{"dev-daily": ["verify"]})))
@@ -440,6 +459,136 @@ class OwnIssueLifecycleTests(_Case):
         self.assertEqual(self.run_audit(gh, "--dry-run")[0], 0)
 
 
+class ReportOutputTests(_Case):
+    """--output writes the rendered report; the workflow copies that file into the job summary."""
+
+    def test_output_file_holds_the_rendered_report(self):
+        for label, mutate in (("clean", lambda g: None),
+                              ("drift", lambda g: g.meta.update(allow_squash_merge=True)),
+                              ("unverified", lambda g: g.meta.pop("allow_rebase_merge"))):
+            gh = FakeGitHub()
+            mutate(gh)
+            with self.subTest(label):
+                code, out, _, _ = self.run_audit(gh, "--dry-run")
+                report = self.report.read_text(encoding="utf-8")
+                self.assertTrue(report.startswith(audit.ISSUE_MARKER + "\n# Ruleset drift audit\n"))
+                self.assertIn(f"**Outcome: {label}.**", report)
+                self.assertEqual(out, report + "\n")  # print() adds one newline; nothing else differs
+
+    def test_every_sink_gets_the_same_report_in_one_live_run(self):
+        # stdout, --output (the job summary's source) and the issue body are one rendering.
+        gh = FakeGitHub()
+        gh.add_private()
+        gh.meta["allow_squash_merge"] = True
+        code, out, _, _ = self.run_audit(gh)
+        self.assertEqual(code, 1)
+        self.assertTrue(out.endswith("\nissue opened\n"), out)
+        printed = out.removesuffix("\nissue opened\n")  # the report, minus print()'s newline and the issue line
+        self.assertTrue(printed.startswith(audit.ISSUE_MARKER) and "allow_squash_merge is true" in printed)
+        self.assertEqual(self.report.read_text(encoding="utf-8"), printed)
+        self.assertEqual(gh.posts[0][1]["body"], printed)
+        # An update carries the same rendering too.
+        gh.issues = [{"number": 9, "title": "Ruleset drift audit", "body": audit.ISSUE_MARKER + "\nold"}]
+        gh.posts.clear()
+        code, out, _, _ = self.run_audit(gh)
+        self.assertTrue(out.endswith("\nissue updated\n"))
+        self.assertEqual(gh.patches[-1], ("/repos/dlworrell/AEMS/issues/9", {"body": self.report.read_text()}))
+        self.assertEqual(out, self.report.read_text() + "\nissue updated\n")
+
+    def test_dry_run_and_live_run_print_the_same_report(self):
+        reports = []
+        for extra in (("--dry-run",), ()):
+            gh = FakeGitHub()
+            gh.add_private()
+            gh.meta["allow_squash_merge"] = True
+            out = self.run_audit(gh, *extra)[1]
+            reports.append((out, self.report.read_text()))
+        (dry_out, dry_file), (live_out, live_file) = reports
+        self.assertEqual(dry_file, live_file)
+        self.assertEqual(dry_out, dry_file + "\n")
+        self.assertEqual(live_out, live_file + "\nissue opened\n")
+
+    def test_job_summary_is_the_output_file(self):
+        text = (ROOT / ".github/workflows/ruleset-drift-audit.yml").read_text()
+        self.assertIn('args=(--output "$RUNNER_TEMP/ruleset-drift.md"', text)
+        self.assertIn('cat "$RUNNER_TEMP/ruleset-drift.md" >> "$GITHUB_STEP_SUMMARY"', text)
+
+    def test_output_is_optional(self):
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = audit.main(["--fitment-config", str(self.fitment), "--required-checks", str(self.required),
+                               "--dry-run"], reader=FakeGitHub(), writer=FakeGitHub())
+        self.assertEqual((code, err.getvalue()), (0, ""))
+        self.assertFalse(self.report.exists())
+
+
+class RepositoryFilterTests(_Case):
+    """A --repos run audits part of the inventory, so it never touches the issue."""
+
+    OPEN = {"number": 9, "title": "Ruleset drift audit", "body": audit.ISSUE_MARKER + "\nold drift elsewhere"}
+
+    def test_filtered_clean_live_run_never_closes_the_open_issue(self):
+        gh = FakeGitHub()
+        gh.issues = [dict(self.OPEN)]
+        code, out, _, _ = self.run_audit(gh, "--repos", REPO)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.result_json()["outcome"], "clean")
+        self.assertIn("issue skipped (--repos audits only part of the inventory)", out)
+        self.assertEqual((gh.posts, gh.patches), ([], []))
+        self.assertFalse(any("/issues?" in r for r in gh.requests))  # the issue is not even looked up
+
+    def test_filtered_drift_live_run_never_opens_or_updates_an_issue(self):
+        for issues in ([], [dict(self.OPEN)]):
+            gh = FakeGitHub()
+            gh.issues = issues
+            gh.meta["allow_squash_merge"] = True
+            with self.subTest(open_issue=bool(issues)):
+                code, out, _, _ = self.run_audit(gh, "--repos", REPO)
+                self.assertEqual(code, 1)
+                self.assertIn("issue skipped", out)
+                self.assertEqual((gh.posts, gh.patches), ([], []))
+
+    def add_second_public_repository(self, gh):
+        """A second protected public repository, with drift: auditing it would change the outcome."""
+        other = "dlworrell/other"
+        gh.inventory["repositories"].append({"full_name": other, "default_branch_policy": "protected"})
+        real_get, real_get_all = gh.get, gh.get_all
+        drifted = dict(gh.meta, allow_rebase_merge=True)
+        gh.get = lambda p: (gh.requests.append(p), drifted)[1] if p == f"/repos/{other}" else real_get(p)
+        gh.get_all = lambda p, limit=1000: (gh.requests.append(p), gh.rulesets if "/rulesets?" in p
+                                            else gh.rules["main"])[1] if other in p else real_get_all(p, limit)
+        return other
+
+    def test_filter_selects_one_of_two_protected_repositories_case_insensitively(self):
+        gh = FakeGitHub()
+        other = self.add_second_public_repository(gh)
+        code, out, _, _ = self.run_audit(gh, "--dry-run", "--repos", " DLWORRELL/Demo ,")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.result_json()["repositories"], 1)
+        self.assertFalse([r for r in gh.requests if other in r])  # the unselected repository is never read
+        self.assertIn(f"/repos/{REPO}", gh.requests)
+        self.assertNotIn(other, out)
+
+    def test_filter_naming_both_repositories_audits_both(self):
+        gh = FakeGitHub()
+        other = self.add_second_public_repository(gh)
+        code, out, _, _ = self.run_audit(gh, "--dry-run", "--repos", f"{REPO.upper()},{other}")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.result_json()["repositories"], 2)
+        self.assertIn(f"## {other}\n- merge settings: allow_rebase_merge is true, expected false", out)
+
+    def test_filter_matching_nothing_is_an_error_and_touches_nothing(self):
+        gh = FakeGitHub()
+        gh.issues = [dict(self.OPEN)]
+        code, out, err, sinks = self.run_audit(gh, "--repos", PRIVATE)
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertEqual(err, "error: --repos matched no protected repository in the inventory\n")
+        self.assertEqual(self.result_json(), {"schema": audit.RESULT_SCHEMA, "outcome": "error"})
+        self.assertEqual((gh.posts, gh.patches), ([], []))
+        self.assert_safe(sinks)
+
+
 class ResultFileContractTests(_Case):
     """The result file is terminal: never stale, and error whenever the run fails after auditing.
 
@@ -491,6 +640,30 @@ class ResultFileContractTests(_Case):
         self.assertFalse(target.exists())
         self.assertEqual(err.getvalue(), "error: could not write an output file (FileNotFoundError)\n")
 
+    def test_ac6_unremovable_stale_result_is_overwritten_with_error(self):
+        self.result.write_text(json.dumps({"schema": audit.RESULT_SCHEMA, "outcome": "clean"}))
+        gh = FakeGitHub()
+        with mock.patch.object(Path, "unlink", side_effect=PermissionError("read-only directory")):
+            code, out, err, _ = self.run_audit(gh)
+        self.assertEqual(code, 2)
+        self.assertEqual(self.result_json(), self.ERROR)
+        self.assertEqual(out, "")
+        self.assertEqual(err, "error: could not reset the result file\n")
+        self.assertEqual((gh.requests, gh.posts, gh.patches), ([], [], []))  # nothing audited or published
+
+    def test_ac7_stale_result_that_cannot_be_removed_or_overwritten_exits_2(self):
+        stale = json.dumps({"schema": audit.RESULT_SCHEMA, "outcome": "clean"})
+        self.result.write_text(stale)
+        gh = FakeGitHub()
+        with mock.patch.object(Path, "unlink", side_effect=PermissionError("x")), \
+                mock.patch.object(Path, "write_text", side_effect=PermissionError("x")):
+            code, out, err, _ = self.run_audit(gh)
+        self.assertEqual(code, 2)  # the workflow publishes error: the file disagrees with this status
+        self.assertEqual(self.result.read_text(), stale)
+        self.assertEqual(err, "error: could not reset the result file\n"
+                              "error: could not write an output file (PermissionError)\n")
+        self.assertEqual((gh.requests, gh.posts, gh.patches), ([], [], []))
+
     def test_ac5_result_is_written_after_publication(self):
         self.result.write_text("stale")
         gh = FakeGitHub()
@@ -517,6 +690,13 @@ class WorkflowContractTests(unittest.TestCase):
         self.assertIn("--result-json", self.text)
         self.assertIn("outcome=", self.text)
         self.assertIn("GITHUB_OUTPUT", self.text)
+
+    def test_outcome_disagreeing_with_the_exit_status_is_published_as_error(self):
+        # A stale result file must never make the step output say clean while the job fails.
+        self.assertIn('case "$status:$outcome" in', self.text)
+        self.assertIn("0:clean|1:drift|2:error|3:unverified) ;;", self.text)
+        self.assertIn("*) outcome=error ;;", self.text)
+        self.assertLess(self.text.index("*) outcome=error ;;"), self.text.index('echo "outcome=$outcome"'))
 
 
 if __name__ == "__main__":

@@ -140,6 +140,28 @@ class PromotionGitHub(FakeGitHub):
         return super().post(path, body)
 
 
+class PagedChecksGitHub(FakeGitHub):
+    """Serve a commit's check runs 100 to a page with ``total_count``, as GitHub does."""
+
+    def __init__(self, routes_: dict[str, object], runs_by_sha: dict[str, list[dict]]):
+        super().__init__(routes_)
+        self.runs_by_sha = runs_by_sha
+        self.pages: list[tuple[str, int]] = []
+
+    def get(self, path):
+        prefix, _, query = path.partition("/check-runs?")
+        sha = prefix.rsplit("/", 1)[-1]
+        if query and sha in self.runs_by_sha:
+            params = dict(part.split("=", 1) for part in query.split("&"))
+            if params.get("per_page") != "100" or "page" not in params:
+                raise fc.GitHubError(404, f"unpaged check-runs read: {path}")
+            page = int(params["page"])
+            self.pages.append((sha, page))
+            runs = self.runs_by_sha[sha]
+            return {"total_count": len(runs), "check_runs": runs[(page - 1) * 100:page * 100]}
+        return super().get(path)
+
+
 def green(*names):
     return {"check_runs": [{"name": n, "status": "completed", "conclusion": "success"} for n in names or ("Test",)]}
 
@@ -206,6 +228,20 @@ class PureTests(unittest.TestCase):
 
     def test_closing_references(self):
         self.assertEqual(fc.closing_references("Fixes #12, closes #3 and resolved #40; see #7"), {12, 3, 40})
+
+    def test_closing_references_close_every_number_in_a_list(self):
+        self.assertEqual(fc.closing_references("Fixes #1, #2 and #3"), {1, 2, 3})
+        self.assertEqual(fc.closing_references("closes #3, and #4"), {3, 4})
+        self.assertEqual(fc.closing_references("Fixes: #5"), {5})
+        self.assertEqual(fc.closing_references("fix(x): y\n\nFixes #8\nFixes #9\n"), {8, 9})
+        self.assertEqual(fc.closing_references("Fixes #10, see #11"), {10})
+        self.assertEqual(fc.closing_references("Fixes dlworrell/Catylist#26"), set())
+        self.assertEqual(fc.closing_references("see #7 and #8"), set())
+
+    def test_issue_age_days(self):
+        self.assertEqual(fc.issue_age_days("2026-01-01T00:00:00Z", dt.datetime(2026, 1, 15, tzinfo=dt.timezone.utc)), 14)
+        self.assertIsNone(fc.issue_age_days("", NOW))
+        self.assertIsNone(fc.issue_age_days("yesterday", NOW))
 
     def test_ci_outcome(self):
         self.assertFalse(fc.ci_outcome([])[0])
@@ -645,6 +681,102 @@ class CycleTests(unittest.TestCase):
         self.assertIn((f"/repos/{REPO}/issues/12", {"state": "closed", "state_reason": "completed"}), gh.patches)
         self.assertTrue(any(p == f"/repos/{REPO}/issues/12/comments" for p, _ in gh.posts))
 
+    def test_failing_check_on_the_second_page_fails_the_gate(self):
+        runs = green(*[f"Test {n}" for n in range(100)])["check_runs"] + [
+            {"name": "Late", "status": "completed", "conclusion": "failure"}]
+        gh = PagedChecksGitHub(routes(**{f"/repos/{REPO}/compare/main...fitment": promoted()}), {FIT: runs})
+        self.make(gh, state={"repos": {REPO: {"reviewed": FIT}}, "posted": {}}).run()
+        self.assertIn((FIT, 2), gh.pages)
+        gate = self.checks(gh, fc.CHECK_FITMENT)
+        self.assertEqual([b["conclusion"] for b in gate], ["failure"])
+        self.assertIn("Late", json.dumps(gate[0]["output"]))
+
+    def test_pending_check_on_the_second_page_holds_the_promotion(self):
+        runs = green(*[f"Test {n}" for n in range(100)])["check_runs"] + [
+            {"name": "Late", "status": "in_progress", "conclusion": None}]
+        gh = PagedChecksGitHub(routes(**{f"/repos/{REPO}/compare/fitment...dev-daily": {"ahead_by": 1}}),
+                               {DAILY: runs})
+        cycle = self.make(gh, state={"repos": {REPO: {"reviewed": FIT}}, "posted": {}})
+        cycle.run()
+        self.assertIn((DAILY, 2), gh.pages)
+        self.assertFalse([b for p, b in gh.posts if p == f"/repos/{REPO}/pulls" and b["base"] == "fitment"])
+        self.assertTrue(any(a == "promotion" and "not promoted" in d for _, a, d in cycle.summary), cycle.summary)
+
+    def test_every_issue_in_a_closing_list_closes(self):
+        gh = FakeGitHub(routes(**{
+            f"/repos/{REPO}/issues?state=open&labels=fitment&per_page=100": [
+                {"number": n, "body": "", "labels": [{"name": "fitment"}, {"name": "minor"}]} for n in (12, 13, 14)],
+            f"/repos/{REPO}/compare/main...fitment": promoted(messages=("docs: fix three findings\n\nFixes #12, #13 and #14",)),
+        }))
+        self.make(gh, state={"repos": {REPO: {"reviewed": FIT}}, "posted": {}}).run()
+        closed = sorted(int(p.rsplit("/", 1)[1]) for p, b in gh.patches if b.get("state") == "closed")
+        self.assertEqual(closed, [12, 13, 14])
+
+    def test_fix_released_before_a_cycle_saw_it_still_closes(self):
+        # The owner merged the promotion and the release candidate between two cycles, so the
+        # fix is on main and no longer in main...fitment. fitment's history still has it.
+        created = "2026-11-20T10:00:00Z"
+        gh = FakeGitHub(routes(**{
+            f"/repos/{REPO}/issues?state=open&labels=fitment&per_page=100": [
+                {"number": 12, "created_at": created, "body": "", "labels": [{"name": "fitment"}, {"name": "minor"}]},
+                {"number": 15, "created_at": "2026-11-25T10:00:00Z", "body": "",
+                 "labels": [{"name": "fitment"}, {"name": "minor"}]}],
+            f"/repos/{REPO}/commits?sha=fitment&since={created}&per_page=100": [
+                {"sha": "d" * 40, "commit": {"message": "fix(tool): document --strict\n\nFixes #12"}},
+                {"sha": "e" * 40, "commit": {"message": "Merge pull request #9 from dlworrell/dev-daily"}}],
+        }))
+        cycle = self.make(gh, state={"repos": {REPO: {"reviewed": FIT}}, "posted": {}})
+        cycle.run()
+        self.assertEqual([p for p, b in gh.patches if b.get("state") == "closed"], [f"/repos/{REPO}/issues/12"])
+        comments = [b["body"] for p, b in gh.posts if p == f"/repos/{REPO}/issues/12/comments"]
+        self.assertEqual(len(comments), 1)
+        self.assertIn("released to `main`", comments[0])
+        self.assertEqual(cycle.open_findings[REPO], (1, "2026-11-25T10:00:00Z"))
+
+    def test_a_fix_in_both_sources_is_closed_once(self):
+        created = "2026-11-20T10:00:00Z"
+        fix = {"sha": "c" * 40, "commit": {"message": "fix: x\n\nFixes #12"}}
+        gh = FakeGitHub(routes(**{
+            f"/repos/{REPO}/issues?state=open&labels=fitment&per_page=100": [
+                {"number": 12, "created_at": created, "body": "", "labels": [{"name": "fitment"}, {"name": "minor"}]}],
+            f"/repos/{REPO}/compare/main...fitment": {**promoted(), "commits": [fix]},
+            f"/repos/{REPO}/commits?sha=fitment&since={created}&per_page=100": [fix],
+        }))
+        self.make(gh, state={"repos": {REPO: {"reviewed": FIT}}, "posted": {}}).run()
+        comments = [b["body"] for p, b in gh.posts if p == f"/repos/{REPO}/issues/12/comments"]
+        self.assertEqual(len(comments), 1)
+        self.assertIn("The next fitment review covers it", comments[0])
+
+    def test_dry_run_reports_closures_without_writing(self):
+        gh = FakeGitHub(routes(**{
+            f"/repos/{REPO}/issues?state=open&labels=fitment&per_page=100": [
+                {"number": 12, "body": "", "labels": [{"name": "fitment"}, {"name": "minor"}]}],
+            f"/repos/{REPO}/compare/main...fitment": promoted(messages=("fix: x\n\nFixes #12",)),
+        }))
+        cycle = self.make(gh, dry_run=True, state={"repos": {REPO: {"reviewed": FIT}}, "posted": {}})
+        cycle.run()
+        self.assertFalse([p for p, _ in gh.patches if p.endswith("/issues/12")])
+        self.assertIn((REPO, "close", f"#12: fix reached fitment in {'c' * 12}"), cycle.summary)
+
+    def test_summary_lists_open_fitment_issues_and_marks_stale_ones(self):
+        old, recent = "2026-10-01T00:00:00Z", NOW.strftime("%Y-%m-%dT%H:%M:%SZ")
+        gh = FakeGitHub(routes(**{
+            f"/repos/{REPO}/issues?state=open&labels=fitment&per_page=100": [
+                {"number": 3, "created_at": recent, "body": "", "labels": [{"name": "fitment"}, {"name": "minor"}]},
+                {"number": 2, "created_at": old, "body": "", "labels": [{"name": "fitment"}, {"name": "minor"}]}],
+            f"/repos/{REPO}/commits?sha=fitment&since={old}&per_page=100": [],
+        }))
+        cycle = self.make(gh, state={"repos": {REPO: {"reviewed": FIT}}, "posted": {}})
+        cycle.run()
+        summary = fc.render_summary(cycle)
+        self.assertIn("## Open fitment issues", summary)
+        age = fc.issue_age_days(old, NOW)
+        self.assertIn(f"| {REPO} | 2 | 2026-10-01 | {age} (stale) |", summary)
+        quiet = FakeGitHub(routes())
+        cycle = self.make(quiet, state={"repos": {REPO: {"reviewed": FIT}}, "posted": {}})
+        cycle.run()
+        self.assertNotIn("## Open fitment issues", fc.render_summary(cycle))
+
     def test_source_check_on_promotion_pull_requests(self):
         def pr(number, head):
             return promotion(number, head, "main" if number == 4 else "fitment", str(number) * 40)
@@ -664,7 +796,10 @@ class CycleTests(unittest.TestCase):
         self.assertEqual(cycle.run(), 0, cycle.errors)
         self.assertEqual([(b["head_sha"], b["conclusion"]) for b in self.checks(gh, fc.CHECK_SOURCE)],
                          [(DAILY, "success"), (FIT, "success")])
-        self.assertTrue(all("#10" in b["output"]["summary"] for b in self.checks(gh, fc.CHECK_SOURCE)))
+        # Each check names its own pull request: #100 is dev-daily -> fitment, #101 fitment -> main.
+        summaries = {b["head_sha"]: b["output"]["summary"] for b in self.checks(gh, fc.CHECK_SOURCE)}
+        self.assertTrue(summaries[DAILY].startswith("Pull request #100: dev-daily → fitment."), summaries[DAILY])
+        self.assertTrue(summaries[FIT].startswith("Pull request #101: fitment → main."), summaries[FIT])
         self.assertEqual(len(gh.created), 2)
         second = self.make(gh, state=state)
         self.assertEqual(second.run(), 0, second.errors)

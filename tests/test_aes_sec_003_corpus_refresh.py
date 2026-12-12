@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -207,6 +208,88 @@ class StatusTests(RefreshCase):
         document = refresh.ManifestDocument.load(self.manifest)
         result, _ = refresh.assess(document, Down({}), self.tmp / "w", mode="canary")
         self.assertEqual((result.status, result.error), (refresh.INDETERMINATE, "git ls-remote failed"))
+
+
+class GitUpstreamTests(unittest.TestCase):
+    """The real GitUpstream against a local SecLists stand-in, read through a file:// URL (offline)."""
+
+    FIRST_DATE, SECOND_DATE = "2026-12-02T11:14:31Z", "2026-12-03T11:13:51Z"
+
+    def git(self, cwd: Path, *args: str, date: str | None = None) -> str:
+        env = {**os.environ, "GIT_AUTHOR_DATE": date or self.FIRST_DATE, "GIT_COMMITTER_DATE": date or self.FIRST_DATE}
+        return subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True,
+                              text=True).stdout.strip()
+
+    def setUp(self):
+        self._dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._dir.cleanup)
+        self.tmp = Path(self._dir.name)
+        source = self.tmp / "seclists"
+        source.mkdir()
+        for args in (("init", "-q", "-b", "master"), ("config", "user.email", "t@example.invalid"),
+                     ("config", "user.name", "t"), ("config", "commit.gpgsign", "false"),
+                     # Serve partial fetches, as GitHub does, so blob:none really leaves the blobs behind.
+                     ("config", "uploadpack.allowFilter", "true")):
+            self.git(source, *args)
+        files = {"Fuzzing/keep.txt": "same\n", "Passwords/top.txt": "123456\n",
+                 "Discovery/old.txt": "gone\n", "Discovery/with space.txt": "spaced\n"}
+        for path, text in files.items():
+            (source / path).parent.mkdir(parents=True, exist_ok=True)
+            (source / path).write_text(text, encoding="utf-8")
+        self.git(source, "add", ".")
+        self.git(source, "commit", "-q", "-m", "first", date=self.FIRST_DATE)
+        self.first = self.git(source, "rev-parse", "HEAD")
+        (source / "Passwords/top.txt").write_text("123456\nqwerty\n", encoding="utf-8")  # changed
+        (source / "Discovery/old.txt").unlink()  # deleted
+        (source / "Discovery/new list.txt").write_text("added\n", encoding="utf-8")  # added
+        self.git(source, "add", "-A")
+        self.git(source, "commit", "-q", "-m", "second", date=self.SECOND_DATE)
+        self.second = self.git(source, "rev-parse", "HEAD")
+        self.source = source
+        self.workdir = self.tmp / "work"
+        self.upstream = refresh.GitUpstream(self.workdir, url=source.as_uri())
+
+    def blob(self, commit: str, path: str) -> str:
+        return self.git(self.source, "rev-parse", f"{commit}:{path}")
+
+    def test_resolve_reads_head_from_ls_remote(self):
+        self.assertEqual(self.upstream.resolve(), self.second)
+
+    def test_partial_fetch_into_a_bare_repository_with_no_configured_remote(self):
+        self.upstream.prepare(self.first, self.second)
+        self.assertEqual(self.git(self.workdir, "rev-parse", "--is-bare-repository"), "true")
+        urls = subprocess.run(["git", "config", "--get-regexp", r"^remote\..*\.url$"], cwd=self.workdir,
+                              capture_output=True, text=True)
+        self.assertEqual((urls.returncode, urls.stdout), (1, ""))  # fetched by URL; no remote was added
+        present = self.git(self.workdir, "cat-file", "--batch-check", "--batch-all-objects")
+        self.assertIn(f"{self.second} commit", present)
+        for path in ("Passwords/top.txt", "Fuzzing/keep.txt", "Discovery/new list.txt"):
+            self.assertNotIn(self.blob(self.second, path), present)  # trees only: blob:none worked
+        self.upstream.prepare(self.second)  # a second prepare reuses the repository
+
+    def test_tree_parses_ls_tree_z_including_spaces(self):
+        self.upstream.prepare(self.first, self.second)
+        paths = ("Discovery/new list.txt", "Discovery/with space.txt", "Fuzzing/keep.txt", "Passwords/top.txt")
+        self.assertEqual(self.upstream.tree(self.second), {p: self.blob(self.second, p) for p in paths})
+        self.assertIn("Discovery/old.txt", self.upstream.tree(self.first))
+
+    def test_changes_pairs_diff_tree_status_and_path(self):
+        self.upstream.prepare(self.first, self.second)
+        self.assertEqual(sorted(self.upstream.changes(self.first, self.second)),
+                         [("A", "Discovery/new list.txt"), ("D", "Discovery/old.txt"), ("M", "Passwords/top.txt")])
+        self.assertEqual(self.upstream.changes(self.second, self.second), [])
+
+    def test_committed_is_the_utc_commit_time(self):
+        self.upstream.prepare(self.first, self.second)
+        self.assertEqual(self.upstream.committed(self.second), self.SECOND_DATE)
+        self.assertEqual(self.upstream.committed(self.first), self.FIRST_DATE)
+
+    def test_git_failures_become_corpus_errors(self):
+        missing = refresh.GitUpstream(self.tmp / "other", url=(self.tmp / "absent").as_uri())
+        with self.assertRaisesRegex(corpus.CorpusError, "^git ls-remote failed"):
+            missing.resolve()
+        with self.assertRaisesRegex(corpus.CorpusError, "^git fetch failed"):
+            self.upstream.prepare("c" * 40)  # not a commit upstream
 
 
 class CandidateTests(RefreshCase):

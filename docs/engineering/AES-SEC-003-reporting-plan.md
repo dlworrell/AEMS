@@ -47,11 +47,22 @@ Each check reports exactly one outcome (Catylist ADR-0007 §2.3):
 | Outcome | Exit | Meaning |
 |---|---|---|
 | `pass` | 0 | The check ran completely and found no open violation |
-| `violation` | 1 | At least one open finding, an expired waiver, or a corpus digest mismatch |
-| `indeterminate` | 2 | The check could not run completely, for example because the corpus could not be fetched, the diff base is unknown, a workflow could not be parsed, or the waiver file is malformed |
+| `violation` | 1 | At least one open finding or an expired waiver; for `aes_sec_003_corpus.py verify` only, a cached list whose digest does not match the pin |
+| `indeterminate` | 2 | The check could not run completely, for example because the corpus could not be fetched or a downloaded or read list does not match its pinned digest, the diff base is unknown, a workflow could not be parsed, or the waiver file is malformed |
 
 A missing corpus is `indeterminate`, never `pass`. `--report-only` and the
 action's `mode: report-only` record the outcome and exit 0.
+
+A corpus digest mismatch is reported where it is found:
+
+- `aes_sec_003_corpus.py verify` checks an existing cache and returns
+  `violation` (1) for a list whose digest differs from the pin, and
+  `indeterminate` (2) for a list that is not fetched.
+- `aes_sec_003_corpus.py fetch`, the command the composite action runs,
+  refuses a download whose digest differs and returns `indeterminate` (2): the
+  corpus is unusable, which is not a finding about the governed repository.
+- A check that reads a list (`corpus.read_list`) refuses one that does not
+  match its pin, so the commit scan cannot run and reports `indeterminate`.
 
 ## Rules
 
