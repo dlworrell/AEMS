@@ -40,6 +40,13 @@ The board is the open AEMS issue titled **Pipeline board**, labelled `pipeline-b
 - **Writing.** It edits only the AEMS board issue, using the workflow's own `issues: write` token.
 - **No noise.** When nothing but the timestamp would change, the issue is not edited.
 
+The board collects current state for all configured repositories before the
+optional recent-history pass. Current reads have a six-minute budget from the
+start of collection. History uses the remainder of an eight-minute total read
+budget, leaving time for publication. Collection requests use a ten-second
+socket timeout. The workflow log identifies the repository and phase being read and
+distinguishes publication errors from reads. It does not retry a failed write.
+
 A change counts as having reached a branch when its merge commit is an ancestor of that branch. Its carrier is the first merged promotion or release-candidate pull request whose merge commit contains it. The carrier is detail only: a change with no matching carrier (a squash-merged promotion, a direct push, or a carrier older than the 50 most recently updated closed pull requests) still shows at the stage its ancestry proves, marked "carrier unknown".
 
 To run it locally (read-only):
@@ -51,5 +58,11 @@ RING0_APP_TOKEN=… python3 scripts/pipeline_board.py --dry-run
 ## Limits
 
 - The board reports state; it never merges, approves, retries, or changes settings.
-- A repository it cannot read, one where any compare call fails, or one missing `dev-daily` or `fitment`, shows a warning row instead of failing the whole board. A failed API call is never shown as "up to date" or as an earlier stage.
+- If a repository's current state cannot be read, or it lacks `dev-daily` or
+  `fitment`, the board warns instead of calling it up to date. If current
+  collection runs out of time, or no repository's current state can be verified,
+  a normal publishing run leaves the existing issue unchanged and fails visibly.
+- If recent ancestry cannot be checked, the board marks that repository's
+  history incomplete and retains separately verified current gate and branch
+  information. It does not report unverified changes as absent or as earlier stages.
 - The release column shows the latest GitHub release. A change counts as released only when the latest release's tag contains it.
