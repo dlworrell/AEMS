@@ -1,6 +1,6 @@
 {
   "posted": {
-    "dlworrell/AEMS:fitment/source:056431ed921bca3a31a789e22fdd62940dc0b22d": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:f7d42a91797e",
+    "dlworrell/AEMS:fitment/source:056431ed921bca3a31a789e22fdd62940dc0b22d": "failure:Pull requests into main come from fitment, not fix/242-board-branch-lookup-tests:9586c84dc914",
     "dlworrell/AEMS:fitment/source:0f9263380dd004f0a0c9b24f2690d8c7a39939a9": "success:fitment \u2192 main is the ADR-0013 promotion path:829a4b8d5278",
     "dlworrell/AEMS:fitment/source:12fe5038c8e28ecf1f79306e845914e67ae8a0d2": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:bc09009382e7",
     "dlworrell/AEMS:fitment/source:157559b29f0cecac6d9681293ad5eb4eca3cbf44": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:0652642fc48c",
