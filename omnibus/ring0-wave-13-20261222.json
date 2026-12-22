@@ -1,0 +1,49 @@
+{
+  "schema": "aems.omnibus-manifest.v1",
+  "id": "ring0-wave-13-20261222",
+  "summary": "Clear the pipeline board: the Catylist promotion, four release candidates and the AEMS #242 test fix",
+  "entries": [
+    {
+      "repository": "dlworrell/Catylist",
+      "pull_request": 96,
+      "base": "fitment",
+      "head_sha": "d86b7e91d40ca683dc40e30c503bbcfe1e3ef5a3",
+      "title": "Promote dev-daily to fitment (2026-12-13)"
+    },
+    {
+      "repository": "dlworrell/AES",
+      "pull_request": 47,
+      "base": "main",
+      "head_sha": "eae64c2649df328446a2da535f4a3fd8e4a2a957",
+      "title": "Release candidate from fitment (2026-12-14)"
+    },
+    {
+      "repository": "dlworrell/herkules-1934-english",
+      "pull_request": 29,
+      "base": "main",
+      "head_sha": "681110dcd01846cbd1547dc0f1b12da3f70e2472",
+      "title": "Release candidate from fitment (2026-12-08)"
+    },
+    {
+      "repository": "dlworrell/JAG",
+      "pull_request": 21,
+      "base": "main",
+      "head_sha": "cb1d6f6452c6bff2b34ba926c031b876e170465b",
+      "title": "Release candidate from fitment (2026-12-08)"
+    },
+    {
+      "repository": "dlworrell/Rocket_demo",
+      "pull_request": 20,
+      "base": "main",
+      "head_sha": "3fa4a6ed85e48b285dae72eedfa436af513f37db",
+      "title": "Release candidate from fitment (2026-12-08)"
+    },
+    {
+      "repository": "dlworrell/AEMS",
+      "pull_request": 245,
+      "base": "dev-daily",
+      "head_sha": "9a79b1414b79fa9a64b2ce59685da517dd23211b",
+      "title": "test(pipeline-board): pin branch lookup errors apart from a missing branch"
+    }
+  ]
+}
