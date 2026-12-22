@@ -21,6 +21,7 @@
     "dlworrell/AEMS:fitment/source:545dbba108898de49f4b89bf6a576edb375c156a": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:05bc1c446641",
     "dlworrell/AEMS:fitment/source:558dfc2ecf41340692cb3b8973a2dfc1300cc4b8": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:f94f0aa7368e",
     "dlworrell/AEMS:fitment/source:577ea4dfc5829f12906c384b6ed1f30617f70476": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:3fbce243ceba",
+    "dlworrell/AEMS:fitment/source:5785c09bfaeace15a9447aca00adb1ccf185ffc1": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:1ddf0175d18a",
     "dlworrell/AEMS:fitment/source:5e88c02d1a74caf98753a3eaab53639e1ce90363": "success:fitment \u2192 main is the ADR-0013 promotion path:1d7eb3973aca",
     "dlworrell/AEMS:fitment/source:60a8113645aa644add705c66f1a3d8e125d0fce4": "success:fitment \u2192 main is the ADR-0013 promotion path:384c30ed9086",
     "dlworrell/AEMS:fitment/source:665cbe1dc7dae42351e88634342bcf9d61701b83": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:eb0216529caf",
@@ -126,6 +127,7 @@
     "dlworrell/Catylist:fitment/source:394d9c6a68a98af611d46752c2aa62751dd73b07": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:1964c332e9d7",
     "dlworrell/Catylist:fitment/source:3d211917aae1255b18740aa0c41ea6fc72110565": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:e4fb41abec15",
     "dlworrell/Catylist:fitment/source:41895dc0a59805b4339ba8e67ee5614122918637": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:4f6ce0bbf15f",
+    "dlworrell/Catylist:fitment/source:525ee2af98c8eb6989877816011593174e241307": "success:fitment \u2192 main is the ADR-0013 promotion path:770cd51b403e",
     "dlworrell/Catylist:fitment/source:68adfcab8e40021f0171350690d348601fac16e9": "success:fitment \u2192 main is the ADR-0013 promotion path:29edcf42c120",
     "dlworrell/Catylist:fitment/source:6c19574f374b5a41b0b42811cc8fb89516adfed3": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:8128e2a1ad60",
     "dlworrell/Catylist:fitment/source:8d1a65dead043e011efb15c98283ffc53776d1e9": "success:fitment \u2192 main is the ADR-0013 promotion path:fbbeebe891f2",
@@ -138,6 +140,7 @@
     "dlworrell/Catylist:fitment/source:d00baacb39a5f5521014ef699380a14380d95bc0": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:e4fb41abec15",
     "dlworrell/Catylist:fitment/source:d86b7e91d40ca683dc40e30c503bbcfe1e3ef5a3": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:a259d52b884a",
     "dlworrell/Catylist:fitment/source:e565780d67bfee3a00a48dc03a109dc100c9a191": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:1cb9d9a64c8e",
+    "dlworrell/Catylist:fitment:525ee2af98c8eb6989877816011593174e241307": "success:Ready for release:5678f475f62e",
     "dlworrell/Catylist:fitment:68adfcab8e40021f0171350690d348601fac16e9": "success:Ready for release:4faeaa7882bc",
     "dlworrell/Catylist:fitment:8d1a65dead043e011efb15c98283ffc53776d1e9": "success:Ready for release:f54ec9bd8699",
     "dlworrell/Catylist:fitment:ada1dbb9e68206e3d7139ecd151f7ba238f62dc1": "success:Ready for release:c6be908528d8",
@@ -181,6 +184,7 @@
     "dlworrell/JAG:fitment:7b7001a0fad3342aabbde6d19439c1b255d026cd": "success:Ready for release:f50a86c06261",
     "dlworrell/JAG:fitment:cb1d6f6452c6bff2b34ba926c031b876e170465b": "success:Ready for release:87c8351cc297",
     "dlworrell/Just-a-Geek-LLC:fitment/source:00171d3795a85ba77b50f6a6edfaddb8a361ffa8": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:fbcb5352f632",
+    "dlworrell/Just-a-Geek-LLC:fitment/source:0cb4af7616153293a27cbc78186cb5b5201d86a8": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:4fe47c9daebd",
     "dlworrell/Just-a-Geek-LLC:fitment/source:318a476eaaeff05c335cde98002aa9a29d593260": "success:fitment \u2192 main is the ADR-0013 promotion path:2f2d2952d11e",
     "dlworrell/Just-a-Geek-LLC:fitment/source:36c3407d4eead976f565bfdb982b58c35432fd91": "success:fitment \u2192 main is the ADR-0013 promotion path:2f2d2952d11e",
     "dlworrell/Just-a-Geek-LLC:fitment/source:4ddf6274277dca3420894a2153417c8f55280375": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:c2665d895b22",
@@ -537,7 +541,7 @@
       "reviewed": "eae64c2649df328446a2da535f4a3fd8e4a2a957"
     },
     "dlworrell/Catylist": {
-      "reviewed": "fa129e2ed877304b36804c640b5e327c237b5033"
+      "reviewed": "525ee2af98c8eb6989877816011593174e241307"
     },
     "dlworrell/EWT": {
       "reviewed": "ba3f7dcb631b8252bdcbadb51e91b08f0119684d"
