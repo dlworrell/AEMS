@@ -180,6 +180,36 @@ class BoardRecoveryTests(unittest.TestCase):
         self.assertIn(f"**{second}** release candidate", out)
         self.assertEqual((gh.posts, gh.patches), ([], []))
 
+    def test_branch_lookup_distinguishes_missing_from_unreadable(self):
+        second = self.second
+        missing = "dev-daily or fitment branch missing"
+
+        class BranchLookupError(FakeGitHub):
+            def __init__(self, branch, status):
+                super().__init__()
+                self.branch = branch
+                self.status = status
+
+            def get(self, path):
+                if path == f"/repos/{REPO}/branches/{self.branch}":
+                    raise pb.GitHubError(self.status, "Branch lookup failed")
+                return super().get(path.replace(second, REPO))
+
+        for branch in ("dev-daily", "fitment"):
+            for status in (404, 403, 500):
+                with self.subTest(branch=branch, status=status):
+                    gh = BranchLookupError(branch, status)
+                    code, out, err = self.run_board(gh, dry_run=True)
+                    self.assertEqual(code, 0, err)
+                    if status == 404:
+                        self.assertIn(f"| {REPO} | ⚠️ {missing}", out)
+                        self.assertNotIn(f"| {REPO} | ⚠️ unreadable (", out)
+                    else:
+                        self.assertIn(f"| {REPO} | ⚠️ unreadable (", out)
+                        self.assertNotIn(missing, out)
+                    self.assertIn(f"**{second}** release candidate", out)
+                    self.assertEqual((gh.posts, gh.patches), ([], []))
+
     def test_publish_error_is_distinct_and_does_not_retry_the_write(self):
         second = self.second
 
