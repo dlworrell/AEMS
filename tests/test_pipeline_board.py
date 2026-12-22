@@ -1,12 +1,14 @@
 import datetime as dt
 import importlib.util
 import io
+from http.client import RemoteDisconnected
 import json
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -101,6 +103,137 @@ class FakeGitHub:
     def patch(self, path, body):
         self.patches.append((path, body))
         return {}
+
+
+class BoardRecoveryTests(unittest.TestCase):
+    second = "dlworrell/second"
+
+    def run_board(self, gh, *, dry_run=False):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "fitment.json"
+            config.write_text(json.dumps({"schema": pb.CONFIG_SCHEMA, "repositories": [REPO, self.second]}))
+            argv = ["--config", str(config)] + (["--dry-run"] if dry_run else [])
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = pb.main(argv, reader=gh, writer=gh, now=NOW)
+            return code, out.getvalue(), err.getvalue()
+
+    def test_current_actions_are_gathered_before_history_and_survive_its_deadline(self):
+        second = self.second
+        timer = [0.0]
+        events = []
+
+        class SlowHistory(FakeGitHub):
+            def get(self, path):
+                if path in (f"/repos/{REPO}", f"/repos/{second}"):
+                    events.append(("current", path))
+                return super().get(path.replace(second, REPO))
+
+            def get_all(self, path, limit=1000):
+                if "state=closed" in path:
+                    events.append(("history", path))
+                    timer[0] = 481.0
+                return super().get_all(path, limit)
+
+        gh = SlowHistory()
+        with patch("time.monotonic", side_effect=lambda: timer[0]):
+            code, out, err = self.run_board(gh, dry_run=True)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(events[:2], [("current", f"/repos/{REPO}"), ("current", f"/repos/{second}")])
+        self.assertEqual(sum(kind == "history" for kind, _ in events), 1)
+        self.assertIn("Recent history incomplete", out)
+        self.assertIn(f"| {second} |", out)
+        self.assertIn(f"**{second}** release candidate", out)
+        self.assertNotIn("Nothing reached main recently", out)
+        self.assertEqual((gh.posts, gh.patches), ([], []))
+
+    def test_current_deadline_never_replaces_the_published_board(self):
+        second, timer = self.second, [0.0]
+
+        class SlowCurrent(FakeGitHub):
+            def get(self, path):
+                if path == f"/repos/{second}":
+                    timer[0] = 361.0
+                return super().get(path.replace(second, REPO))
+
+        gh = SlowCurrent()
+        with patch("time.monotonic", side_effect=lambda: timer[0]):
+            code, _, err = self.run_board(gh)
+        self.assertEqual(code, 2)
+        self.assertIn("current status budget exhausted", err)
+        self.assertEqual((gh.posts, gh.patches), ([], []))
+
+    def test_transport_failure_in_one_repository_is_not_a_clean_bill_or_a_board_abort(self):
+        second = self.second
+
+        class Disconnected(FakeGitHub):
+            def get(self, path):
+                if path == f"/repos/{REPO}/branches/fitment":
+                    raise RemoteDisconnected("Remote end closed connection without response")
+                return super().get(path.replace(second, REPO))
+
+        gh = Disconnected()
+        code, out, err = self.run_board(gh, dry_run=True)
+        self.assertEqual(code, 0, err)
+        self.assertIn(f"| {REPO} | ⚠️ unreadable (", out)
+        self.assertIn("Current status could not be verified", out)
+        self.assertIn(f"**{second}** release candidate", out)
+        self.assertEqual((gh.posts, gh.patches), ([], []))
+
+    def test_branch_lookup_distinguishes_missing_from_unreadable(self):
+        second = self.second
+        missing = "dev-daily or fitment branch missing"
+
+        class BranchLookupError(FakeGitHub):
+            def __init__(self, branch, status):
+                super().__init__()
+                self.branch = branch
+                self.status = status
+
+            def get(self, path):
+                if path == f"/repos/{REPO}/branches/{self.branch}":
+                    raise pb.GitHubError(self.status, "Branch lookup failed")
+                return super().get(path.replace(second, REPO))
+
+        for branch in ("dev-daily", "fitment"):
+            for status in (404, 403, 500):
+                with self.subTest(branch=branch, status=status):
+                    gh = BranchLookupError(branch, status)
+                    code, out, err = self.run_board(gh, dry_run=True)
+                    self.assertEqual(code, 0, err)
+                    if status == 404:
+                        self.assertIn(f"| {REPO} | ⚠️ {missing}", out)
+                        self.assertNotIn(f"| {REPO} | ⚠️ unreadable (", out)
+                    else:
+                        self.assertIn(f"| {REPO} | ⚠️ unreadable (", out)
+                        self.assertNotIn(missing, out)
+                    self.assertIn(f"**{second}** release candidate", out)
+                    self.assertEqual((gh.posts, gh.patches), ([], []))
+
+    def test_publish_error_is_distinct_and_does_not_retry_the_write(self):
+        second = self.second
+
+        class DisconnectedWriter(FakeGitHub):
+            def get(self, path):
+                return super().get(path.replace(second, REPO))
+
+            def post(self, path, body):
+                super().post(path, body)
+                raise RemoteDisconnected("Remote end closed connection without response")
+
+        gh = DisconnectedWriter()
+        code, _, err = self.run_board(gh)
+        self.assertEqual(code, 2)
+        self.assertIn("publish board:", err)
+        self.assertEqual(len(gh.posts), 1)
+        self.assertEqual(gh.patches, [])
+
+    def test_no_readable_repositories_leaves_existing_board_intact(self):
+        gh = FakeGitHub(fail="/repos/")
+        code, _, err = self.run_board(gh)
+        self.assertEqual(code, 2)
+        self.assertIn("no current repository status could be verified", err)
+        self.assertEqual((gh.posts, gh.patches), ([], []))
 
 
 class PipelineBoardTests(unittest.TestCase):
@@ -281,8 +414,8 @@ class PipelineBoardTests(unittest.TestCase):
         self.assertIn("[#2](https://github.com/dlworrell/demo/pull/2) → on fitment (carrier unknown) → awaiting RC",
                       body)
 
-    def test_compare_errors_become_the_warning_row(self):
-        # Fixes #146: a failing compare must not read as "up to date" or an earlier stage.
+    def test_compare_errors_only_invalidate_the_affected_section(self):
+        # Fixes #146: a failed comparison cannot prove absence or an earlier stage.
         for fragment in ("/compare/fitment...dev-daily", "/compare/t1...fitment"):
             with self.subTest(fragment=fragment):
                 with self.assertRaises(pb.GitHubError):
@@ -294,8 +427,15 @@ class PipelineBoardTests(unittest.TestCase):
                     with redirect_stdout(out):
                         self.assertEqual(pb.main(["--config", str(path), "--dry-run"],
                                                  reader=FakeGitHub(fail=fragment), now=NOW), 0)
-                self.assertIn(f"| {REPO} | ⚠️ unreadable (", out.getvalue())
-                self.assertNotIn("up to date", out.getvalue())
+                body = out.getvalue()
+                if fragment.endswith("...dev-daily"):
+                    self.assertIn(f"| {REPO} | ⚠️ unreadable (", body)
+                    self.assertNotIn("up to date", body)
+                else:
+                    self.assertIn(f"**{REPO}** release candidate", body)
+                    self.assertIn("Recent history incomplete", body)
+                    self.assertIn(f"- {REPO}: unreadable (", body)
+                    self.assertNotIn("Nothing reached main recently", body)
 
     def test_unreadable_repository_and_remaining_needs_lines(self):
         # Fixes #148.
@@ -307,7 +447,8 @@ class PipelineBoardTests(unittest.TestCase):
                 self.assertEqual(pb.main(["--config", str(path), "--dry-run"],
                                          reader=FakeGitHub(fail=f"/repos/{REPO}"), now=NOW), 0)
         self.assertIn(f"| {REPO} | ⚠️ unreadable (", out.getvalue())
-        self.assertIn("Nothing to merge right now.", out.getvalue())
+        self.assertIn("No owner actions verified in the available results.", out.getvalue())
+        self.assertNotIn("Nothing to merge right now.", out.getvalue())
         no_rc = pb.render([pb.inspect(FakeGitHub(open_pulls=[pull(9, "dev-daily", "feature")]), REPO, NOW)], NOW)
         self.assertIn("**dlworrell/demo**: 2 commit(s) on fitment are not on main yet", no_rc)
         promoting = FakeGitHub(open_pulls=[pull(10, "fitment", "dev-daily")], mergeable="blocked")

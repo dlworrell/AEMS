@@ -21,7 +21,8 @@ import os
 import re
 from pathlib import Path
 import sys
-from typing import Any
+import time
+from typing import Any, Protocol
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -36,12 +37,52 @@ BOARD_LABEL = "pipeline-board"
 STAMP_PREFIX = "_Updated "
 RECENT_DAYS = 14
 MAX_RECENT = 10
+# The Actions job has 10 minutes including setup. Give current state priority
+# and leave time for the issue lookup and publication after collecting history.
+CURRENT_BUDGET_SECONDS = 6 * 60
+HISTORY_BUDGET_SECONDS = 8 * 60
+REQUEST_TIMEOUT_SECONDS = 10
 RING0_APP_ID = 5474337
 COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 
 
 class BoardError(RuntimeError):
     pass
+
+
+class Reader(Protocol):
+    def get(self, path: str) -> Any: ...
+    def get_all(self, path: str, limit: int = 1000) -> list[Any]: ...
+
+
+class ReadBudgetExpired(BoardError):
+    pass
+
+
+@dataclasses.dataclass(frozen=True)
+class BoundedReader:
+    reader: Reader
+    deadline: float
+
+    def check(self) -> None:
+        if time.monotonic() >= self.deadline:
+            raise ReadBudgetExpired("read budget exhausted")
+
+    def get(self, path: str) -> Any:
+        self.check()
+        item = self.reader.get(path)
+        self.check()
+        return item
+
+    def get_all(self, path: str, limit: int = 1000) -> list[Any]:
+        self.check()
+        items = self.reader.get_all(path, limit=limit)
+        self.check()
+        return items
+
+
+def _problem(exc: Exception) -> str:
+    return " ".join(str(exc).split()).replace("|", r"\|")[:120]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -70,6 +111,7 @@ class RepoStatus:
     release: str | None = None
     problem: str | None = None
     fitment_gate: str | None = None
+    history_problem: str | None = None
 
 
 def load_repositories(path: Path) -> list[str]:
@@ -85,23 +127,22 @@ def load_repositories(path: Path) -> list[str]:
     return list(repos)
 
 
-def _contains(gh: Client, repo: str, sha: str, ref: str) -> bool:
+def _contains(gh: Reader, repo: str, sha: str, ref: str) -> bool:
     """True when commit ``sha`` is reachable from ``ref``.
 
-    A failing compare raises GitHubError rather than reading as "not contained": ``main`` turns it
-    into the repository's warning row, so an API error is never shown as "up to date" or as an
-    earlier stage.
+    A failed compare is not "not contained". The caller marks that report section unverified
+    rather than claiming that a change is absent or at an earlier stage.
     """
     status = gh.get(f"/repos/{repo}/compare/{sha}...{ref}").get("status")
     return status in ("ahead", "identical")
 
 
-def _ahead(gh: Client, repo: str, base: str, head: str) -> int:
+def _ahead(gh: Reader, repo: str, base: str, head: str) -> int:
     """Commits on ``head`` not on ``base``; a failing compare raises (see ``_contains``)."""
     return int(gh.get(f"/repos/{repo}/compare/{base}...{head}").get("ahead_by", 0))
 
 
-def _merged(gh: Client, repo: str, base: str, head: str | None = None) -> list[dict[str, Any]]:
+def _merged(gh: Reader, repo: str, base: str, head: str | None = None) -> list[dict[str, Any]]:
     """Merged pull requests into ``base`` (optionally from ``head``), oldest merge first."""
     pulls = gh.get_all(f"/repos/{repo}/pulls?state=closed&base={base}&sort=updated&direction=desc&per_page=50",
                        limit=50)
@@ -110,7 +151,7 @@ def _merged(gh: Client, repo: str, base: str, head: str | None = None) -> list[d
     return sorted(merged, key=lambda p: p["merged_at"])
 
 
-def _carrier(gh: Client, repo: str, sha: str, carriers: list[dict[str, Any]]) -> int | None:
+def _carrier(gh: Reader, repo: str, sha: str, carriers: list[dict[str, Any]]) -> int | None:
     """The first merged carrier pull request whose merge commit contains ``sha``."""
     for pull in carriers:
         if _contains(gh, repo, sha, pull["merge_commit_sha"]):
@@ -118,7 +159,7 @@ def _carrier(gh: Client, repo: str, sha: str, carriers: list[dict[str, Any]]) ->
     return None
 
 
-def _ring0_check(gh: Client, repo: str, sha: str, name: str) -> dict[str, Any] | None:
+def _ring0_check(gh: Reader, repo: str, sha: str, name: str) -> dict[str, Any] | None:
     """Use only the required producer's latest result on this exact commit."""
     query = "fitment%2Fsource" if name == "fitment/source" else name
     response = gh.get(f"/repos/{repo}/commits/{sha}/check-runs?check_name={query}&filter=all&per_page=100")
@@ -145,7 +186,7 @@ def _gate_reason(repo: str, run: dict[str, Any] | None) -> str:
     return f"{reason} ([last fitment gate](https://github.com/{repo}/runs/{run['id']}))"
 
 
-def _promotion_status(gh: Client, repo: str, detail: dict[str, Any], *, candidate: bool) -> str:
+def _promotion_status(gh: Reader, repo: str, detail: dict[str, Any], *, candidate: bool) -> str:
     sha = (detail.get("head") or {}).get("sha") or ""
     if not isinstance(sha, str) or not COMMIT_SHA.fullmatch(sha):
         return "cannot verify the candidate SHA; refresh GitHub"
@@ -173,14 +214,16 @@ def _promotion_status(gh: Client, repo: str, detail: dict[str, Any], *, candidat
     return prefix + "Ring 0 gates passed; inspect hosted checks, reviews, or other GitHub merge requirements" + review
 
 
-def inspect(gh: Client, repo: str, now: dt.datetime) -> RepoStatus:
+def inspect_current(gh: Reader, repo: str) -> RepoStatus:
     meta = gh.get(f"/repos/{repo}")
     status = RepoStatus(repository=repo, default=meta["default_branch"])
     main = status.default
     try:
         gh.get(f"/repos/{repo}/branches/{DAILY}")
         fitment_branch = gh.get(f"/repos/{repo}/branches/{FITMENT}")
-    except GitHubError:
+    except GitHubError as exc:
+        if exc.status != 404:
+            raise
         status.problem = "dev-daily or fitment branch missing"
         return status
     status.waiting_promotion = _ahead(gh, repo, FITMENT, DAILY)
@@ -210,7 +253,11 @@ def inspect(gh: Client, repo: str, now: dt.datetime) -> RepoStatus:
 
     releases = gh.get_all(f"/repos/{repo}/releases?per_page=1", limit=1)
     status.release = releases[0]["tag_name"] if releases else None
+    return status
 
+
+def collect_history(gh: Reader, status: RepoStatus, now: dt.datetime) -> list[Change]:
+    repo, main = status.repository, status.default
     since = now - dt.timedelta(days=RECENT_DAYS)
     topics = [p for p in _merged(gh, repo, DAILY)
               if p.get("head", {}).get("ref") != FITMENT
@@ -218,6 +265,7 @@ def inspect(gh: Client, repo: str, now: dt.datetime) -> RepoStatus:
     topics = topics[-MAX_RECENT:]
     promotions = _merged(gh, repo, FITMENT, DAILY) if topics else []
     candidates = _merged(gh, repo, main, FITMENT) if topics else []
+    changes = []
     for pull in topics:
         # The stage comes from ancestry alone; the carrier pull request is optional detail, because a
         # squash merge, a direct push or a carrier outside the scanned window has none to show.
@@ -229,8 +277,16 @@ def inspect(gh: Client, repo: str, now: dt.datetime) -> RepoStatus:
         candidate = _carrier(gh, repo, sha, candidates) if on_main else None
         stage = ("released" if released else "main" if on_main else
                  "fitment" if on_fitment else "dev-daily")
-        status.changes.append(Change(pull["number"], pull["title"], stage, promotion, candidate,
-                                     status.release if released else None))
+        changes.append(Change(pull["number"], pull["title"], stage, promotion, candidate,
+                              status.release if released else None))
+    return changes
+
+
+def inspect(gh: Reader, repo: str, now: dt.datetime) -> RepoStatus:
+    """Inspect one repository, including history, without a board-wide budget."""
+    status = inspect_current(gh, repo)
+    if not status.problem:
+        status.changes = collect_history(gh, status, now)
     return status
 
 
@@ -273,7 +329,16 @@ def render(statuses: list[RepoStatus], now: dt.datetime) -> str:
             detail = s.fitment_gate or "the fitment cycle opens a release candidate once fitment passes"
             needs.append(f"- **{s.repository}**: {s.waiting_candidate} commit(s) on fitment are not on "
                          f"{s.default} yet; {detail}")
-    lines += ["## Needs you", ""] + (needs or ["Nothing to merge right now."]) + [""]
+    unavailable = [s.repository for s in statuses if s.problem]
+    lines += ["## Needs you", ""]
+    if unavailable:
+        lines += ["Current status could not be verified for: " + ", ".join(unavailable) + ".", ""]
+    if needs:
+        lines += needs
+    else:
+        lines += ["No owner actions verified in the available results." if unavailable
+                  else "Nothing to merge right now."]
+    lines.append("")
 
     lines += ["## Stages", "",
               "| Repository | Topic PRs open | dev-daily → fitment | fitment → main | Last release |",
@@ -292,16 +357,25 @@ def render(statuses: list[RepoStatus], now: dt.datetime) -> str:
         lines.append(f"| {s.repository} | {topic} | {promo} | {cand} | {s.release or '—'} |")
     lines.append("")
 
+    missing_history = [s for s in statuses if s.history_problem or s.problem]
     flight = [(s, c) for s in statuses for c in reversed(s.changes) if c.stage in ("dev-daily", "fitment")]
     lines += ["## In flight", ""]
+    if missing_history:
+        lines += ["Recent history incomplete (current status is listed above):", ""]
+        lines += [f"- {s.repository}: {s.history_problem or 'current status unavailable'}"
+                  for s in missing_history]
+        lines.append("")
+    empty_flight = ("No in-flight changes verified in the available history." if missing_history
+                    else "Nothing between dev-daily and main.")
     lines += [f"- {STAGE_MARK[c.stage]}: **{s.repository}** {_chain(s.repository, c)}: {c.title}"
-              for s, c in flight] or ["Nothing between dev-daily and main."]
+              for s, c in flight] or [empty_flight]
     lines.append("")
 
     landed = [s for s in statuses if any(c.stage in ("main", "released") for c in s.changes)]
     lines += [f"## Landed in the last {RECENT_DAYS} days", ""]
     if not landed:
-        lines += ["Nothing reached main recently.", ""]
+        lines += ["No landed changes verified in the available history." if missing_history
+                  else "Nothing reached main recently.", ""]
     for s in landed:
         done = [c for c in reversed(s.changes) if c.stage in ("main", "released")]
         lines += [f"<details><summary><b>{s.repository}</b>: {len(done)} change(s)</summary>", ""]
@@ -335,27 +409,50 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def main(argv: list[str] | None = None, *, reader: Client | None = None, writer: Client | None = None,
+def main(argv: list[str] | None = None, *, reader: Reader | None = None, writer: Client | None = None,
          now: dt.datetime | None = None) -> int:
     args = parse_args(argv)
     now = now or dt.datetime.now(dt.timezone.utc)
     try:
         repos = load_repositories(args.config)
         reader = reader or GitHubClient(os.environ.get("RING0_APP_TOKEN") or os.environ.get("GITHUB_TOKEN"),
-                                        agent="aems-pipeline-board")
+                                        agent="aems-pipeline-board", timeout=REQUEST_TIMEOUT_SECONDS)
+        started = time.monotonic()
+        current = BoundedReader(reader, started + CURRENT_BUDGET_SECONDS)
+        history = BoundedReader(reader, started + HISTORY_BUDGET_SECONDS)
         statuses = []
         for repo in repos:
+            print(f"board: current status for {repo}", file=sys.stderr, flush=True)
             try:
-                statuses.append(inspect(reader, repo, now))
-            except GitHubError as exc:
-                statuses.append(RepoStatus(repository=repo, default="?", problem=f"unreadable ({exc})"[:120]))
+                statuses.append(inspect_current(current, repo))
+            except ReadBudgetExpired:
+                raise BoardError(f"current status budget exhausted at {repo}; board not updated") from None
+            except (GitHubError, OSError) as exc:
+                statuses.append(RepoStatus(repository=repo, default="?", problem=f"unreadable ({_problem(exc)})"))
+        for status in statuses:
+            if status.problem:
+                continue
+            try:
+                history.check()
+                print(f"board: recent history for {status.repository}", file=sys.stderr, flush=True)
+                status.changes = collect_history(history, status, now)
+            except ReadBudgetExpired:
+                status.history_problem = "read budget exhausted"
+            except (GitHubError, OSError) as exc:
+                status.history_problem = f"unreadable ({_problem(exc)})"
         body = render(statuses, now)
         if args.dry_run:
             print(body)
             return 0
+        if statuses and all(status.problem for status in statuses):
+            raise BoardError("no current repository status could be verified; board not updated")
         writer = writer or GitHubClient(os.environ.get("BOARD_TOKEN") or os.environ.get("GITHUB_TOKEN"),
                                         agent="aems-pipeline-board")
-        print(f"board {publish(writer, args.board_repository, body)}")
+        print("board: publishing", file=sys.stderr, flush=True)
+        try:
+            print(f"board {publish(writer, args.board_repository, body)}")
+        except (GitHubError, OSError, ValueError) as exc:
+            raise BoardError(f"publish board: {_problem(exc)}") from None
         return 0
     except (BoardError, GitHubError, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
