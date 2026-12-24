@@ -1,0 +1,42 @@
+name: AES-ACC-001 Reporting
+
+# Proves the AES-ACC-001 accessibility checks on synthetic HTML and PDF files.
+# AEMS publishes no HTML or PDF of its own, so there is nothing to self-scan.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - dev-daily
+      - fitment
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reporting:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out AEMS
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install the PDF reader and browser driver
+        run: python3 -m pip install --disable-pip-version-check --no-input -r requirements/acc001.txt
+
+      - name: Confirm nothing will be skipped
+        run: |
+          python3 -c "import pikepdf, playwright"
+          google-chrome --version
+
+      - name: Prove the file and browser checks
+        run: python3 -m unittest discover -s tests -p 'test_aes_acc_001*.py' -v

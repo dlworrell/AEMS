@@ -39,6 +39,8 @@ AEMS currently provides:
   corpus, a commit and tracked-tree scan for secrets, weak credentials and
   sensitive files, and a GitHub Actions workflow security lint, distributed as
   a reusable workflow;
+- AES-ACC-001 reporting: Section 508 and higher-bar accessibility checks for
+  HTML and PDF files, distributed as a reusable workflow;
 - role- and ownership-aware repository inventories for both standards;
 - GitHub Actions workflows for local and ecosystem reporting;
 - JSON and Markdown reports;
@@ -165,6 +167,14 @@ python3 scripts/aes_sec_003_commit_scan.py /path/to/repository --tree --format m
 python3 scripts/aes_sec_003_workflow_lint.py /path/to/repository --format markdown
 ```
 
+Check the accessibility of a repository's HTML and PDF files. The second command
+opens the pages in Chrome (`pip install -r requirements/acc001.txt` first):
+
+```sh
+python3 scripts/aes_acc_001_scan.py /path/to/repository public
+python3 scripts/aes_acc_001_render.py /path/to/repository --site public
+```
+
 Preview a SecLists pin refresh without changing anything (add `--write` to
 rewrite the manifest):
 
@@ -271,6 +281,8 @@ conformance as proof of closure.
   — reporting only
 - [AES-SEC-003 reporting plan](docs/engineering/AES-SEC-003-reporting-plan.md)
   — reporting only ([AEMS-ADR-003](docs/adr/AEMS-ADR-003-seclists-reference-corpus.md), Accepted)
+- [AES-ACC-001 reporting plan](docs/engineering/AES-ACC-001-reporting-plan.md)
+  — reporting only ([AEMS-ADR-004](docs/adr/AEMS-ADR-004-accessibility-checks.md))
 - [AES CodeQL implementation](docs/engineering/AES-CodeQL.md)
   — proposed source-pinned query packs, synthetic tests, and reporting-only evidence
 - [AES-BLD-001 enforcement plan](docs/engineering/AES-BLD-001-enforcement-plan.md)
