@@ -38,6 +38,46 @@ WAIVER_MAX_DAYS = 365
 FLOOR, CATALYST, COMFORT = "floor", "catalyst", "comfort"
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "third_party", "vendor"}
 
+# The criteria each kind of check looks for a failure of. Reports print these, and a
+# test keeps them equal to what the checks cite.
+COVERAGE: dict[str, tuple[str, ...]] = {
+    "html": ("1.1.1", "1.2.2", "1.3.1", "1.4.2", "1.4.4", "2.1.1", "2.2.1", "2.2.2", "2.4.1", "2.4.2", "2.4.3",
+             "2.4.4", "2.4.6", "2.4.9", "3.1.1", "3.1.2", "4.1.2"),
+    "browser": ("1.4.3", "1.4.4", "1.4.10", "1.4.12", "2.1.2", "2.2.2", "2.3.3", "2.4.7", "2.5.8"),
+    "pdf": ("1.1.1", "1.3.1", "1.3.2", "1.4.5", "2.4.2", "2.4.3", "2.4.5", "2.4.6", "3.1.1", "4.1.2"),
+}
+PDF_UA_CLAUSES = ("5", "7.1", "7.3", "7.4.2", "7.5", "7.7", "7.16", "7.18.3", "7.18.5", "7.21.7")
+AFTER_WCAG_20 = {"1.4.10", "1.4.12", "2.3.3", "2.5.8"}
+LEVEL_AAA = {"2.3.3", "2.4.9"}
+WCAG_20_TOTAL, WCAG_22_TOTAL = 38, 55  # Level A and AA criteria
+NOT_CHECKED = ("EN 301 549 (Europe) was not checked as such. Its web rules build on WCAG.",)
+
+
+def standards_checked(kinds: set[str], browser: bool) -> dict[str, list[str]]:
+    """The standards, editions and criteria behind a report, in words, for each kind of file."""
+    def order(items: set[str]) -> list[str]:
+        return sorted(items, key=lambda c: [int(n) for n in c.split(".")])
+
+    result: dict[str, list[str]] = {}
+    for kind in sorted(kinds):
+        cited = set(COVERAGE[kind]) | (set(COVERAGE["browser"]) if browser and kind == "html" else set())
+        aa = cited - LEVEL_AAA
+        first = order(aa - AFTER_WCAG_20)
+        lines = [f"Section 508 (36 CFR 1194, E205.4), which requires WCAG 2.0 Levels A and AA: {len(first)} of "
+                 f"{WCAG_20_TOTAL} criteria tested. They are {', '.join(first)}."]
+        if kind == "html":
+            later = order(aa & AFTER_WCAG_20)
+            extra = f" The newer ones are {', '.join(later)}." if later else " None of the newer ones was tested; the browser check does that."
+            lines.append(f"WCAG 2.2 Levels A and AA (ISO/IEC 40500:2025): {len(aa)} of {WCAG_22_TOTAL} criteria tested.{extra}")
+            lines.append(f"{STANDARD} (Catalyst): names for tables and links that make sense alone"
+                         + (", reduced motion, doubled text size and reading comfort." if browser else "."))
+        else:
+            lines.append(f"PDF/UA-1 (ISO 14289-1:2014): parts of clauses {', '.join(PDF_UA_CLAUSES)}. PDF/UA-2 has no separate checks.")
+            lines.append(f"{STANDARD} (Catalyst): text can be copied, and bookmarks in documents of 10 pages or more.")
+        result[kind] = lines
+    return result
+
+
 HUMAN_CHECKS = {
     "html": (
         "Listen to the whole page with VoiceOver, TalkBack or NVDA: the order and the meaning hold up.",
@@ -90,12 +130,16 @@ INTERACTIVE = {"a", "button", "input", "select", "textarea", "summary", "option"
 WIDGET_ROLES = {"button", "link", "checkbox", "radio", "switch", "tab", "menuitem", "option", "slider", "textbox"}
 
 
+MAX_DEPTH = 400
+
+
 class Node:
-    __slots__ = ("tag", "attrs", "children", "parent", "line")
+    __slots__ = ("tag", "attrs", "children", "parent", "line", "depth")
 
     def __init__(self, tag: str, attrs: dict[str, str], parent: "Node | None", line: int) -> None:
         self.tag, self.attrs, self.parent, self.line = tag, attrs, parent, line
         self.children: list["Node | str"] = []
+        self.depth: int = parent.depth + 1 if parent else 0
 
     def walk(self) -> Iterator["Node"]:
         for child in self.children:
@@ -131,6 +175,8 @@ class TreeBuilder(HTMLParser):
         for name, value in attrs:
             values.setdefault(name, value or "")
         node = Node(tag, values, self.current, self.getpos()[0])
+        if node.depth > MAX_DEPTH:
+            raise ValueError(f"line {node.line} is nested more than {MAX_DEPTH} levels deep")
         self.current.children.append(node)
         if tag not in VOID:
             self.current = node
@@ -154,13 +200,16 @@ class TreeBuilder(HTMLParser):
         self.current.children.append(data)
 
 
+def hides(node: Node) -> bool:
+    """Whether the element itself hides its content. The browser check adds ``data-acc-hidden``."""
+    style = "".join(node.get("style").split()).lower()
+    return (node.tag in {"script", "style", "template", "head"} or "hidden" in node.attrs or "data-acc-hidden" in node.attrs
+            or "display:none" in style or "visibility:hidden" in style)
+
+
 def is_hidden(node: Node) -> bool:
     """Hidden from everyone, so not content a reader could miss."""
-    for item in (node, *node.ancestors()):
-        style = item.get("style").replace(" ", "").lower()
-        if item.tag in {"script", "style", "template", "head"} or "hidden" in item.attrs or "display:none" in style:
-            return True
-    return False
+    return any(hides(item) for item in (node, *node.ancestors()))
 
 
 def aria_hidden(node: Node) -> bool:
@@ -173,7 +222,7 @@ def text_of(node: Node) -> str:
     for child in node.children:
         if isinstance(child, str):
             parts.append(child)
-        elif child.tag in {"script", "style", "template"} or "hidden" in child.attrs or child.get("aria-hidden") == "true":
+        elif hides(child) or child.get("aria-hidden").lower() == "true":
             continue
         elif child.get("aria-label"):
             parts.append(child.get("aria-label"))
@@ -205,6 +254,14 @@ def name_of(node: Node, ids: dict[str, Node], labels: dict[str, str]) -> str:
 
 
 def scan_html(path: str, source: str) -> list[Finding]:
+    """Raises ``Indeterminate`` when the page cannot be read completely."""
+    try:
+        return _scan_html(path, source)
+    except (ValueError, RecursionError, AssertionError) as exc:
+        raise Indeterminate(f"the HTML could not be read: {exc or type(exc).__name__}") from exc
+
+
+def _scan_html(path: str, source: str) -> list[Finding]:
     builder = TreeBuilder()
     builder.feed(source)
     builder.close()
@@ -285,7 +342,7 @@ def scan_html(path: str, source: str) -> list[Finding]:
                 add(node, "broken-reference", FLOOR, "WCAG 1.3.1, 4.1.2", f"{attribute} points to {', '.join(missing)}, which is not on the page.")
         if tag == "label" and node.get("for") and node.get("for") not in ids:
             add(node, "broken-reference", FLOOR, "WCAG 1.3.1", f"The label is for {node.get('for')!r}, which is not on the page.")
-        if node.get("tabindex").lstrip("+").isdigit() and int(node.get("tabindex")) > 0:
+        if node.get("tabindex").lstrip("+").isdecimal() and int(node.get("tabindex")) > 0:
             add(node, "focus-order", FLOOR, "WCAG 2.4.3", "A tabindex above 0 moves this out of reading order.")
 
     for node in visible:
@@ -301,11 +358,11 @@ def scan_html(path: str, source: str) -> list[Finding]:
 
     headings = [(int(n.tag[1]), n) for n in exposed if n.tag in HEADINGS]
     if not any(level == 1 for level, _ in headings):
-        add(None, "heading-structure", CATALYST, "WCAG 2.4.6; PDF/UA 7.4", "The page has no main heading (h1).")
+        add(None, "heading-structure", CATALYST, "WCAG 2.4.6", "The page has no main heading (h1).")
     previous = 0
     for level, node in headings:
         if previous and level > previous + 1:
-            add(node, "heading-structure", CATALYST, "WCAG 2.4.6; PDF/UA 7.4", f"The heading level jumps from {previous} to {level}.")
+            add(node, "heading-structure", CATALYST, "WCAG 2.4.6", f"The heading level jumps from {previous} to {level}.")
         previous = level
 
     if not any(n.tag == "main" or n.get("role") == "main" for n in exposed):
@@ -316,8 +373,8 @@ def scan_html(path: str, source: str) -> list[Finding]:
             continue
         content = node.get("content").lower().replace(" ", "")
         if node.get("name").lower() == "viewport":
-            scale = re.search(r"maximum-scale=([\d.]+)", content)
-            if "user-scalable=no" in content or "user-scalable=0" in content or (scale and float(scale.group(1).strip(".") or 0) < 2):
+            scale = re.search(r"maximum-scale=(\d*\.?\d+)", content)
+            if "user-scalable=no" in content or "user-scalable=0" in content or (scale and float(scale.group(1)) < 2):
                 add(node, "zoom", FLOOR, "WCAG 1.4.4", "The page stops readers from enlarging it.")
         if node.get("http-equiv").lower() == "refresh":
             delay = re.match(r"\d+", content)
@@ -405,13 +462,16 @@ def _scan_open_pdf(pikepdf: Any, pdf: Any, add: Any) -> None:
         add(0, "pdf-ua-identifier", COMFORT, "PDF/UA 5", "The file does not say that it follows PDF/UA. Add that only after checking it against PDF/UA.")
 
     linked: set[tuple[int, int]] = set()
+    described: set[int] = set()
     if tagged:
-        linked = _scan_tags(pikepdf, tree, {p.objgen: i for i, p in enumerate(pdf.pages, 1)}, add)
+        linked, described = _scan_tags(pikepdf, tree, {p.objgen: i for i, p in enumerate(pdf.pages, 1)}, add)
 
     empty_pages, untagged_pages, unreadable = [], [], {}
     for number, page in enumerate(pdf.pages, 1):
         text, loose, images, fonts = _page_text(pikepdf, page)
-        if images and not text:
+        if images and not text and number in described:
+            add(number, "picture-page", COMFORT, "WCAG 1.4.5", "The page is only pictures, with descriptions. A person should confirm that they carry any words shown.")
+        elif images and not text:
             empty_pages.append(number)
         if tagged and loose:
             untagged_pages.append(number)
@@ -442,9 +502,11 @@ def _scan_open_pdf(pikepdf: Any, pdf: Any, add: Any) -> None:
         add(0, "bookmarks", CATALYST, "WCAG 2.4.5", "A document of 10 pages or more has no bookmarks.")
 
 
-def _scan_tags(pikepdf: Any, tree: Any, pages: dict[tuple[int, int], int], add: Any) -> set[tuple[int, int]]:
+def _scan_tags(pikepdf: Any, tree: Any, pages: dict[tuple[int, int], int], add: Any) -> tuple[set[tuple[int, int]], set[int]]:
+    """Links that have a tag, and pages that have a figure with a description."""
     roles = {str(k): str(v) for k, v in dict(tree.get("/RoleMap", {})).items()}
     linked: set[tuple[int, int]] = set()
+    described: set[int] = set()
     previous, headings, count = 0, 0, 0
 
     def standard(name: str) -> str:
@@ -493,13 +555,18 @@ def _scan_tags(pikepdf: Any, tree: Any, pages: dict[tuple[int, int], int], add: 
         if children is None:
             continue
         items = list(children) if isinstance(children, pikepdf.Array) else [children]
+        description = _text(node.get("/Alt")) or _text(node.get("/ActualText"))
+        filled = any(isinstance(i, int) or (isinstance(i, pikepdf.Dictionary) and i.get("/S") is None) for i in items)
+        if kind == "Figure" and filled and description and not PLACEHOLDER.search(description):
+            described.add(page)
+            described |= {pages.get(i.Pg.objgen, page) for i in items if isinstance(i, pikepdf.Dictionary) and i.get("/Pg") is not None}
         stack.extend((item, page, above + (kind,), table) for item in reversed(items))
     for page, header in tables:
         if not header[0]:
             add(page, "table-headers", FLOOR, "WCAG 1.3.1; PDF/UA 7.5", "A table has no header cells.")
     if not headings:
         add(0, "no-headings", CATALYST, "WCAG 2.4.6", "No headings are tagged, so there is no way to skim by listening.")
-    return linked
+    return linked, described
 
 
 def _page_text(pikepdf: Any, page: Any) -> tuple[bool, bool, bool, set[str]]:
@@ -639,7 +706,7 @@ def scan(root: Path, targets: list[str], waiver_file: Path, today: dt.date) -> d
     return summarize([f.relative_to(root).as_posix() for f in files], apply_waivers(findings, waivers, today), problems)
 
 
-def summarize(files: list[str], findings: list[Finding], problems: list[str]) -> dict[str, Any]:
+def summarize(files: list[str], findings: list[Finding], problems: list[str], browser: bool = False) -> dict[str, Any]:
     def blocks(level: str) -> int:
         return sum(f.level == level and not f.waived for f in findings)
 
@@ -650,6 +717,7 @@ def summarize(files: list[str], findings: list[Finding], problems: list[str]) ->
         "counts": {"floor": blocks(FLOOR), "catalyst": blocks(CATALYST), "comfort": blocks(COMFORT),
                    "waived": sum(bool(f.waived) for f in findings)},
         "findings": [asdict(f) for f in sorted(findings)],
+        "standards_checked": standards_checked(kinds, browser),
         "still_needs_a_person": {k: list(HUMAN_CHECKS[k]) for k in sorted(kinds)},
         "claim": "No automated result shows that a file is accessible or conforms to Section 508.",
     }
@@ -665,6 +733,14 @@ def render(report: dict[str, Any], name: str) -> str:
              f"- Section 508 floor (WCAG 2.0 AA): {counts['floor']} open",
              f"- Catalyst bar (WCAG 2.2 AA, PDF/UA and AES-ACC-001): {counts['catalyst']} more open",
              f"- Reading comfort: {counts['comfort']} suggestions", f"- Waived for now: {counts['waived']}", ""]
+    lines += ["## Standards checked", ""]
+    if report["standards_checked"]:
+        lines += ["Software tests only part of each criterion or clause named here.", ""]
+        for kind, standards in report["standards_checked"].items():
+            lines += [f"### {kind.upper()} files", "", *(f"- {s}" for s in standards), ""]
+        lines += ["### Not checked", "", *(f"- {s}" for s in NOT_CHECKED), "- Every criterion and clause not named above.", ""]
+    else:
+        lines += ["None, because no file was checked.", ""]
     if report["problems"]:
         lines += ["## Could not be checked", "", *(f"- {p}" for p in report["problems"]), ""]
     titles = {FLOOR: "Section 508 floor", CATALYST: "Catalyst bar", COMFORT: "Reading comfort"}

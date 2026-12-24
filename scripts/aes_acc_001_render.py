@@ -5,7 +5,8 @@ Opens each HTML file in Chrome through Playwright, with the network blocked, and
 measures what only a rendered page shows:
 
     contrast        text against its background            floor     WCAG 1.4.3
-    enlarge         text at 200 percent                   floor     WCAG 1.4.4
+    enlarge         page zoomed to 200 percent            floor     WCAG 1.4.4
+    text-enlarge    text alone made twice as large        catalyst  AES-ACC-001
     keyboard-trap   Tab stops moving                      floor     WCAG 2.1.2
     focus-visible   keyboard focus can be seen            floor     WCAG 2.4.7
     reflow          no sideways scrolling at 320 px       catalyst  WCAG 1.4.10
@@ -87,15 +88,28 @@ window.__acc = (() => {
 """
 
 CONTRAST = r"""() => { const a = window.__acc, bad = [], unsure = [];
-  for (const e of a.texts()) {
+  const typed = 'textarea,select,input:not([type=hidden],[type=checkbox],[type=radio],[type=range],[type=color],[type=image])';
+  const fields = [...document.querySelectorAll(typed)].filter((e) => a.shown(e) && (e.value || e.placeholder));
+  for (const e of new Set([...a.texts(), ...fields])) {
+    const hint = Boolean(!e.value && e.placeholder && e.matches('input,textarea'));
+    const paint = getComputedStyle(e, hint ? '::placeholder' : null);
     if (e.closest(':disabled,[aria-disabled="true"]')) continue;
     const s = getComputedStyle(e), size = parseFloat(s.fontSize), bold = Number(s.fontWeight) >= 700;
     const need = size >= 24 || (size >= 18.66 && bold) ? 3 : 4.5, back = a.background(e);
     if (!back) { unsure.push(a.label(e)); continue; }
-    const c = a.rgba(s.color); c[3] *= a.opacity(e);
+    const c = a.rgba(paint.color); c[3] *= a.opacity(e) * (hint ? Number(paint.opacity) : 1);
     const got = a.ratio(a.over(c, back), back);
-    if (got < need - 0.005) bad.push(`${a.label(e)} has ${got.toFixed(2)}:1 and needs ${need}:1.`);
+    if (got < need - 0.005) bad.push(`${a.label(e)}${hint ? ' hint text' : ''} has ${got.toFixed(2)}:1 and needs ${need}:1.`);
   } return {bad, unsure}; }"""
+
+# Marks what style sheets hide, so the file checks do not count it as a name.
+MARK_HIDDEN = r"""() => { const seen = (e) => e.checkVisibility({visibilityProperty: true});
+  for (const e of document.body.querySelectorAll('*'))
+    if (!e.matches('area,option,optgroup,source,track,svg *') && !seen(e) && ![...e.querySelectorAll('*')].some(seen)) e.setAttribute('data-acc-hidden', ''); }"""
+
+DOUBLE_TEXT = r"""() => { const all = [document.documentElement, ...document.body.querySelectorAll('*'), document.body]
+    .filter((e) => e.style).map((e) => [e, parseFloat(getComputedStyle(e).fontSize)]);
+  for (const [e, size] of all) e.style.setProperty('font-size', 2 * size + 'px', 'important'); }"""
 
 OVERFLOW = "() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth"
 
@@ -154,9 +168,10 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
-def check_page(browser: Any, origin: str, relative: str) -> tuple[list[Finding], list[str]]:
-    """Findings, and text whose contrast a person has to judge."""
+def check_page(browser: Any, origin: str, relative: str) -> tuple[list[Finding], list[str], list[str]]:
+    """Findings, text whose contrast a person has to judge, and checks that did not finish."""
     found: list[Finding] = []
+    problems: list[str] = []
 
     def add(check: str, level: str, criterion: str, message: str) -> None:
         found.append(Finding(relative, 0, check, level, criterion, message))
@@ -181,7 +196,12 @@ def check_page(browser: Any, origin: str, relative: str) -> tuple[list[Finding],
         return context, page
 
     context, page = open_page(reduced_motion="reduce")
-    found += base.scan_html(relative, page.content())
+    page.evaluate(MARK_HIDDEN)
+    try:
+        found += base.scan_html(relative, page.content())
+    except Indeterminate as exc:
+        problems.append(str(exc))
+    page.evaluate("() => document.querySelectorAll('[data-acc-hidden]').forEach((e) => e.removeAttribute('data-acc-hidden'))")
     moving = page.evaluate("() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime > 5000 && a.effect.target).map((a) => window.__acc.label(a.effect.target))")
     if moving:
         add("motion", CATALYST, "WCAG 2.2.2, 2.3.3; AES-ACC-001", f"Movement carries on when the reader asks for less motion: {examples(moving)}.")
@@ -194,7 +214,7 @@ def check_page(browser: Any, origin: str, relative: str) -> tuple[list[Finding],
         add("target-size", CATALYST, "WCAG 2.5.8", f"Controls are smaller than 24 by 24 px and too close together: {examples(small)}.")
     for message, names in page.evaluate(COMFORT_JS).items():
         add("reading-comfort", COMFORT, "AES-ACC-001", f"{message} {examples(names)}.")
-    check_keyboard(page, add, examples)
+    problems += check_keyboard(page, add, examples)
     clipped = set(page.evaluate(CLIPPED))
     page.add_style_tag(content="*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}p{margin-bottom:2em!important}")
     lost = [n for n in page.evaluate(CLIPPED) if n not in clipped]
@@ -207,35 +227,57 @@ def check_page(browser: Any, origin: str, relative: str) -> tuple[list[Finding],
         add("reflow", CATALYST, "WCAG 1.4.10", "At 320 px wide, or 400 percent zoom, the page scrolls sideways.")
     context.close()
 
+    # Zooming to 200 percent halves the space the page has.
+    context, page = open_page(WIDTH // 2)
+    zoomed = page.evaluate(CLIPPED)
+    context.close()
     context, page = open_page()
     clipped = set(page.evaluate(CLIPPED))
-    page.evaluate("() => { document.documentElement.style.setProperty('font-size', 2 * parseFloat(getComputedStyle(document.documentElement).fontSize) + 'px', 'important'); }")
+    lost = [n for n in zoomed if n not in clipped]
+    if lost:
+        add("enlarge", FLOOR, "WCAG 1.4.4", f"Text is cut off at 200 percent zoom: {examples(lost)}.")
+    page.evaluate(DOUBLE_TEXT)
     lost = [n for n in page.evaluate(CLIPPED) if n not in clipped]
     if lost:
-        add("enlarge", FLOOR, "WCAG 1.4.4", f"Text is cut off at twice its size: {examples(lost)}.")
+        add("text-enlarge", CATALYST, "AES-ACC-001 large text", f"Text is cut off when the reader doubles the text size alone: {examples(lost)}.")
     context.close()
-    return found, list(dict.fromkeys(contrast["unsure"]))
+    return found, list(dict.fromkeys(contrast["unsure"])), problems
 
 
-def check_keyboard(page: Any, add: Any, examples: Any) -> None:
-    """Tab through the page and compare each stop with and without focus."""
+def check_keyboard(page: Any, add: Any, examples: Any) -> list[str]:
+    """Tab through the page and compare each stop with and without focus.
+
+    After the last stop Chrome gives focus to the page body. Coming back to an
+    earlier stop without that means the keyboard is caught in a loop, unless
+    Escape lets it out. Returns what could not be finished.
+    """
     page.evaluate("() => { document.activeElement?.blur(); window.scrollTo(0, 0); }")
     hidden: list[str] = []
     previous, repeats, seen = None, 0, set()
+    after_escape: int | None = None
+    unfinished = [f"the page has more than {MAX_TABS} keyboard stops, so the rest were not checked"]
     for _ in range(MAX_TABS):
         page.keyboard.press("Tab")
         handle = page.evaluate_handle("() => document.activeElement")
         element = handle.as_element()
         if element is None or element.evaluate("(e) => e === document.body || e === document.documentElement"):
+            unfinished = []
             break
         key = element.evaluate("(e) => { window.__n = window.__n || 0; return e.__acc ||= ++window.__n; }")
         repeats = repeats + 1 if key == previous else 0
         native = element.evaluate("(e) => ['VIDEO', 'AUDIO', 'IFRAME', 'INPUT'].includes(e.tagName)")
         if repeats >= (40 if native else 3):
             add("keyboard-trap", FLOOR, "WCAG 2.1.2", f"The keyboard cannot leave {element.evaluate('(e) => window.__acc.label(e)')}.")
-            return
+            return []
         if key in seen and key != previous:
-            break
+            if after_escape is not None and after_escape > len(seen):
+                add("keyboard-trap", FLOOR, "WCAG 2.1.2", f"The keyboard goes round and round and cannot leave {element.evaluate('(e) => window.__acc.label(e)')} and the controls near it.")
+                return []
+            if after_escape is None:
+                page.keyboard.press("Escape")
+            after_escape = (after_escape or 0) + 1
+        elif key not in seen:
+            after_escape = None
         if key not in seen:
             seen.add(key)
             name = element.evaluate("(e) => window.__acc.label(e)")
@@ -249,6 +291,7 @@ def check_keyboard(page: Any, add: Any, examples: Any) -> None:
         previous = key
     if hidden:
         add("focus-visible", FLOOR, "WCAG 2.4.7", f"Nothing shows that the keyboard is on: {examples(hidden)}.")
+    return unfinished
 
 
 def scan(root: Path, site: Path, targets: list[str], waiver_file: Path, today: dt.date) -> dict[str, Any]:
@@ -279,9 +322,10 @@ def scan(root: Path, site: Path, targets: list[str], waiver_file: Path, today: d
             for file in files:
                 name = file.relative_to(root).as_posix()
                 try:
-                    page_findings, unsure = check_page(browser, origin, file.relative_to(site).as_posix())
+                    page_findings, unsure, unfinished = check_page(browser, origin, file.relative_to(site).as_posix())
                     path = name if prefix == "." else f"{prefix}/{file.relative_to(site).as_posix()}"
                     findings += [base.replace(f, path=path) for f in page_findings]
+                    problems += [f"{path}: {p}" for p in unfinished]
                     if unsure:
                         judge[path] = unsure
                 except (Indeterminate, BrowserError) as exc:
@@ -292,7 +336,7 @@ def scan(root: Path, site: Path, targets: list[str], waiver_file: Path, today: d
     finally:
         server.shutdown()
         server.server_close()
-    report = base.summarize([f.relative_to(root).as_posix() for f in files], base.apply_waivers(findings, waivers, today), problems)
+    report = base.summarize([f.relative_to(root).as_posix() for f in files], base.apply_waivers(findings, waivers, today), problems, browser=True)
     for path, names in judge.items():
         report["still_needs_a_person"]["html"].append(
             f"{path}: judge the contrast of text over a picture, gradient or effect ({len(names)} places, starting with {names[0]}).")

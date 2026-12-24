@@ -4,6 +4,7 @@ import datetime as dt
 import importlib.util
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -81,7 +82,8 @@ class HtmlTests(unittest.TestCase):
                      '<div hidden><img src="x"></div>', '<img src="x" role="presentation">'):
             with self.subTest(body):
                 self.assertEqual(checks(GOOD.replace("<ul>", body + "<ul>")), set())
-        for body in ('<button><span aria-hidden="true">×</span></button>', '<input type="button">', '<input placeholder="Name">'):
+        for body in ('<button><span aria-hidden="true">×</span></button>', '<input type="button">', '<input placeholder="Name">',
+                     '<button><span style="display: none">Save</span></button>', '<button><span style="visibility:hidden">Save</span></button>'):
             with self.subTest(body):
                 self.assertEqual(checks(GOOD.replace("<ul>", body + "<ul>")), {("control-name", "floor")})
 
@@ -120,6 +122,32 @@ class ReportTests(unittest.TestCase):
             self.assertIn(check, text)
         self.assertNotIn("|", text)
 
+    def test_reports_name_the_standards_they_checked(self) -> None:
+        (self.root / "page.html").write_text(GOOD)
+        text = acc.render(self.scan(), "demo")
+        self.assertIn("Section 508 (36 CFR 1194, E205.4), which requires WCAG 2.0 Levels A and AA: 16 of 38", text)
+        self.assertIn("WCAG 2.2 Levels A and AA (ISO/IEC 40500:2025): 16 of 55", text)
+        self.assertNotIn("PDF/UA-1", text)
+        self.assertIn("### Not checked", text)
+        both = acc.standards_checked({"html", "pdf"}, browser=True)
+        self.assertIn("PDF/UA-1 (ISO 14289-1:2014)", " ".join(both["pdf"]))
+        self.assertIn("1.4.10, 1.4.12, 2.5.8", " ".join(both["html"]))
+        (self.root / "page.html").unlink()
+        self.assertIn("None, because no file was checked", acc.render(self.scan(), "demo"))
+
+    def test_the_standards_list_matches_the_checks(self) -> None:
+        html, pdf = (ROOT / "scripts/aes_acc_001_scan.py").read_text().split("def scan_html(", 1)[1].split("def scan_pdf(", 1)
+        browser = (ROOT / "scripts/aes_acc_001_render.py").read_text().split("def check_page(", 1)[1]
+
+        def cited(source: str, name: str) -> set[str]:
+            groups = re.findall(rf'"[^"\n]*?{name}(?:-1)? ([0-9][0-9., ]*)', source)
+            return {c.strip(" .") for g in groups for c in g.split(",") if c.strip(" .")}
+        for kind, source in (("html", html), ("pdf", pdf), ("browser", browser)):
+            with self.subTest(kind):
+                self.assertEqual({c for c in cited(source, "WCAG") if c.count(".") == 2}, set(acc.COVERAGE[kind]))
+        self.assertEqual(cited(pdf, "PDF/UA"), set(acc.PDF_UA_CLAUSES))
+        self.assertEqual(cited(html + browser, "PDF/UA"), set())
+
     def test_comfort_never_fails_a_file(self) -> None:
         (self.root / "page.html").write_text(GOOD.replace(">cut from ply</a>", ">here</a>"))
         report = self.scan()
@@ -141,6 +169,19 @@ class ReportTests(unittest.TestCase):
             with self.subTest(change):
                 self.waive(**change)
                 self.assertEqual(self.scan()["outcome"], "indeterminate")
+
+    def test_odd_html_never_stops_the_other_files(self) -> None:
+        (self.root / "bad.html").write_text("<title></title>")
+        (self.root / "deep.html").write_text(GOOD + "<div>" * 3000)
+        report = self.scan()
+        self.assertEqual(report["outcome"], "indeterminate")
+        self.assertEqual(len(report["problems"]), 1)
+        self.assertIn("page-title", {f["check"] for f in report["findings"]})
+
+    def test_odd_numbers_are_read(self) -> None:
+        self.assertEqual(checks(GOOD.replace("initial-scale=1", "maximum-scale=1.2.3")), {("zoom", "floor")})
+        self.assertEqual(checks(GOOD.replace("initial-scale=1", "maximum-scale=.")), set())
+        self.assertEqual(checks(GOOD.replace('<input id="n">', '<input id="n" tabindex="²">')), set())
 
     def test_unreadable_files_are_not_passed(self) -> None:
         (self.root / "page.html").write_bytes(b"\xff\xfe\x00bad")
@@ -254,6 +295,20 @@ class PdfTests(unittest.TestCase):
             image = pdf.make_stream(b"\x00", Dictionary(Type=Name.XObject, Subtype=Name.Image, Width=1, Height=1, ColorSpace=Name.DeviceGray, BitsPerComponent=8))
             page.obj.Resources.XObject = Dictionary(I=image)
         self.assert_only("image-only-page", "floor", self.build(scanned, content=b"/Artifact BMC q 612 0 0 792 0 0 cm /I Do Q EMC"))
+
+    def test_a_described_picture_page_is_left_to_a_person(self) -> None:
+        def picture(described):
+            def change(pdf, page, parts):
+                from pikepdf import Array, Dictionary, Name
+                image = pdf.make_stream(b"\x00", Dictionary(Type=Name.XObject, Subtype=Name.Image, Width=1, Height=1, ColorSpace=Name.DeviceGray, BitsPerComponent=8))
+                page.obj.Resources.XObject = Dictionary(I=image)
+                parts["figure"].K = Array([0])
+                if not described:
+                    parts["figure"].S = Name.Div
+            return change
+        content = b"/Figure <</MCID 0>> BDC q 612 0 0 792 0 0 cm /I Do Q EMC"
+        self.assert_only("picture-page", "comfort", self.build(picture(True), content=content))
+        self.assert_only("image-only-page", "floor", self.build(picture(False), content=content))
 
     def test_locked_files(self) -> None:
         import pikepdf

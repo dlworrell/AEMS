@@ -12,8 +12,8 @@ form fields, frame titles, table headers, headings, main landmark, captions,
 sound that starts by itself, moving text, keyboard access, focus order, blocked
 zoom, timed refresh, and broken or repeated references.
 
-**HTML in Chrome:** contrast, visible focus, keyboard traps, text at 200
-percent, reflow at 320 px, wider text spacing, target size, reduced motion, and
+**HTML in Chrome:** contrast, visible focus, keyboard traps, 200
+percent zoom, doubled text size, reflow at 320 px, wider text spacing, target size, reduced motion, and
 every file check again on the page as scripts leave it.
 
 **PDF files:** tags, language, title, text alternatives for figures and
@@ -38,6 +38,13 @@ bookmarks, and security settings that lock out assistive technology or copying.
 | `indeterminate` | 2 | Nothing was found to check, a file could not be read, a dependency was missing, or the waiver file was wrong |
 
 `pass` does not mean accessible. Every report lists what a person must check.
+
+## Standards named in each report
+
+Every report has a "Standards checked" section. It names each standard and
+edition, the WCAG criteria and PDF/UA clauses tested, how many of the WCAG
+total that is, and what was not checked. A test keeps this list equal to what
+the checks cite.
 
 ## Waivers
 

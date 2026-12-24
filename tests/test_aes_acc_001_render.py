@@ -26,6 +26,9 @@ button{font-size:1rem;padding:.6rem 1rem}
 <p>Every fin is cut from birch ply, sanded by hand, and sealed. See the <a href="#f">fin drawings</a> for sizes.</p>
 <p><button>Save</button> <button>Print</button></p></main></body></html>"""
 
+TWO = ("<script>const [a,b]=document.querySelectorAll('button');let on=1;a.onkeydown=b.onkeydown=(e)=>{"
+       "if(e.key==='Escape')ESC;if(on&&e.key==='Tab'){e.preventDefault();(e.target===a?b:a).focus()}}</script></body>")
+
 
 @unittest.skipUnless(READY, "Playwright and Chrome are not installed")
 class RenderTests(unittest.TestCase):
@@ -39,27 +42,34 @@ class RenderTests(unittest.TestCase):
     def test_each_failure_is_reported_alone(self) -> None:
         style = "</style>"
         cases = {
-            "sound page": ("Rocket parts", "Rocket parts", None),
+            "sound page": ("Rocket parts", "Rocket parts"),
             "contrast": (style, "p{color:#999}" + style, ("contrast", "floor")),
             "contrast through opacity": (style, "p{opacity:.45}" + style, ("contrast", "floor")),
             "no focus": ("outline:3px solid #005", "outline:none", ("focus-visible", "floor")),
             "trap": ("<button>Save</button>", "<button onkeydown=\"event.key==='Tab'&&event.preventDefault()\">Save</button>", ("keyboard-trap", "floor")),
+            "trap of two": ("</body>", TWO.replace("ESC", "0"), ("keyboard-trap", "floor")),
+            "loop that Escape leaves": ("</body>", TWO.replace("ESC", "on=0")),
+            "faint field": ("<button>Save", '<input aria-label="Part" value="Fin" style="color:#aaa;background:#fff"> <button>Save', ("contrast", "floor")),
+            "faint hint": ("<button>Save", '<input aria-label="Part" placeholder="Fin" class="h"><style>.h::placeholder{color:#bbb}</style> <button>Save', ("contrast", "floor")),
+            "name hidden by a style sheet": ("<button>Save</button>", '<style>.x{display:none}</style><button><span class="x">Save</span>&nbsp;</button>', ("control-name", "floor")),
             "sideways scrolling": (style, "main{min-width:600px}" + style, ("reflow", "catalyst")),
-            "clipped when enlarged": (style, "h1{font-size:2rem;height:60px;overflow:hidden;margin:0}" + style, ("enlarge", "floor")),
-            "clipped when spaced": ("<h1>", '<h1 style="white-space:nowrap;overflow:hidden;width:max-content;max-width:240px;font-size:36px">', ("text-spacing", "catalyst")),
+            "clipped when zoomed": (style, "h1{white-space:nowrap;overflow:hidden;width:30vw;font-size:40px}" + style, ("enlarge", "floor"), ("text-enlarge", "catalyst")),
+            "text doubled, rem": (style, "h1{font-size:2rem;height:60px;overflow:hidden;margin:0}" + style, ("text-enlarge", "catalyst")),
+            "text doubled, px": (style, "h1{font-size:32px;height:60px;overflow:hidden;margin:0}" + style, ("text-enlarge", "catalyst")),
+            "clipped when spaced": ("<h1>", '<h1 style="white-space:nowrap;overflow:hidden;width:max-content;max-width:240px;font-size:36px">', ("text-spacing", "catalyst"), ("text-enlarge", "catalyst")),
             "small targets": (style, "button{padding:0;font-size:10px;height:12px;width:14px;margin:0;border:0;color:#000;background:#fff;overflow:visible}" + style, ("target-size", "catalyst")),
             "motion": (style, "@keyframes s{to{rotate:1turn}}h1{animation:s 2s infinite}" + style, ("motion", "catalyst")),
             "justified": (style, "p{text-align:justify}" + style, ("reading-comfort", "comfort")),
             "script adds a nameless button": ("</main>", "</main><script>document.querySelector('main').append(document.createElement('button'))</script>", ("control-name", "floor")),
         }
-        for old, _, _ in cases.values():
+        for old, *_ in cases.values():
             self.assertIn(old, PAGE)
-        report = self.scan(*(PAGE.replace(old, new) for old, new, _ in cases.values()))
+        report = self.scan(*(PAGE.replace(old, new) for old, new, *_ in cases.values()))
         self.assertEqual(report["problems"], [])
-        for number, (name, (_, _, expected)) in enumerate(cases.items()):
+        for number, (name, (_, _, *expected)) in enumerate(cases.items()):
             with self.subTest(name):
                 got = {(f["check"], f["level"]) for f in report["findings"] if f["path"] == f"p{number}.html"}
-                self.assertEqual(got, {expected} if expected else set())
+                self.assertEqual(got, set(expected))
 
     def test_text_over_a_picture_is_left_to_a_person(self) -> None:
         report = self.scan(PAGE.replace("</style>", "main{background:linear-gradient(#fff,#eee)}</style>"))
