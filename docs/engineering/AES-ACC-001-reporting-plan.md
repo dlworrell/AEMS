@@ -23,7 +23,8 @@ bookmarks, and security settings that lock out assistive technology or copying.
 
 **Conversions:** a source against each file made from it: figures and their
 descriptions, tables and cells, headings, list items, equations, web links,
-language and words. Reads HTML, EPUB, Word (.docx), Markdown and PDF.
+mathematical structure, language and words. Reads HTML, EPUB, Word (.docx),
+Markdown, LaTeX and PDF.
 
 ## Levels
 
@@ -72,7 +73,7 @@ python3 scripts/aes_acc_001_compare.py /path/to/repository \
 ```
 
 The kinds are `figure`, `figure-description`, `table`, `table-cell`, `heading`,
-`list-item`, `equation` and `web-link`. Lost text and lost or wrong language
+`list-item`, `equation`, `math-structure` and `web-link`. Lost text and lost or wrong language
 cannot be declared away.
 
 ## Standards named in each report
@@ -124,6 +125,11 @@ Run by hand, not in CI:
 
 ## Known limits
 
+- LaTeX is counted without running it. Files that pull in others, or whose own
+  macros create figures, lists, tables or headings, are `indeterminate`.
+- Markdown tables are read in the pipe style only.
+- Equations are counted and checked for structure. Whether an equation is the
+  *same* equation needs a person.
 - EPUB and Word files are compared, but not yet scanned on their own.
 - A conversion's counts can match while the order or meaning is wrong.
 

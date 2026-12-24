@@ -4,7 +4,7 @@
 Compares a source document with what was made from it and reports every figure,
 figure description, table, table cell, heading, list item, equation, web link,
 language label and block of text that did not come through. Reads HTML, EPUB,
-Word (.docx), Markdown and PDF in any combination:
+Word (.docx), Markdown, LaTeX (.tex) and PDF in any combination:
 
     aes_acc_001_compare.py ROOT --source manual.pdf --pages 1-100 out.html out.epub
 
@@ -44,7 +44,8 @@ LOSSES_SCHEMA = "aes.acc-001-losses.v1"
 INVENTORY_SCHEMA = "aes.acc-001-inventory.v1"
 KINDS = {
     "figure": "figures", "figure-description": "figure descriptions", "table": "tables", "table-cell": "table cells",
-    "heading": "headings", "list-item": "list items", "equation": "equations", "web-link": "web links",
+    "heading": "headings", "list-item": "list items", "equation": "equations", "math-structure": "equations with real structure",
+    "web-link": "web links",
 }
 TEXT_KEPT = 0.95  # share of the source's words that must come through in the same language
 SAME_TEXT = 0.60  # above this share, text labelled as another language was not translated
@@ -80,6 +81,9 @@ def is_web(link: str) -> bool:
 
 # ---- HTML and EPUB ----------------------------------------------------------------------
 
+MATH_TAGS = {"math", "mi", "mn", "mo", "ms", "mtext", "annotation"}
+
+
 def add_html(contents: Contents, source: str) -> None:
     builder = base.TreeBuilder()
     builder.feed(source)
@@ -112,11 +116,16 @@ def add_html(contents: Contents, source: str) -> None:
             mark["list-item"] += 1
         if (tag == "math" or role == "math") and not any(a.tag == "math" or a.get("role") == "math" for a in node.ancestors()):
             mark["equation"] += 1
+            maths = [node] if tag == "math" else [n for n in node.walk() if n.tag == "math"]
+            if maths and not any(base.is_raw_tex(n) for n in maths):
+                mark["math-structure"] += 1
         if tag == "a" and is_web(node.get("href")):
             contents.links.add(node.get("href"))
         for child in node.children:
             if isinstance(child, str):
-                text.append(child)
+                # Notation differs between formats, so equations are counted, not compared as words.
+                if tag not in MATH_TAGS:
+                    text.append(child)
             else:
                 visit(child, pictured)
         text.append(" ")
@@ -228,6 +237,7 @@ def read_markdown(path: Path) -> Contents:
     text = "\n".join(kept_lines)
     text, equations = re.subn(r"\$\$.+?\$\$|\\\[.+?\\\]|\\\(.+?\\\)|(?<![\\$\w])\$(?=\S)[^$\n]+?(?<=\S)\$(?![\d$])", " ", text, flags=re.S)
     mark["equation"] += equations
+    mark["math-structure"] += equations  # TeX source has the structure; an output must keep it
     for name in re.findall(r"!\[([^\]]*)\]", text):
         mark["figure"] += 1
         if name.strip() and not base.PLACEHOLDER.search(name.strip()):
@@ -235,6 +245,67 @@ def read_markdown(path: Path) -> Contents:
     contents.links = {t for t in re.findall(r"(?<!!)\[[^\]]*\]\(\s*<?([^)\s>]+)", text) if is_web(t)}
     text = re.sub(r"(!?\[[^\]]*\])\([^)]*\)", r"\1", text)
     add_html(contents, re.sub(r"!\[[^\]]*\]", " ", text))
+    return contents
+
+
+# ---- LaTeX ------------------------------------------------------------------------------
+
+MATH_BLOCKS = r"equation|align|gather|multline|eqnarray|displaymath|math|alignat|flalign"
+LANGUAGES = {"english": "en", "american": "en-US", "british": "en-GB", "swedish": "sv", "german": "de", "ngerman": "de",
+             "french": "fr", "spanish": "es", "norsk": "nb", "danish": "da", "finnish": "fi", "italian": "it", "dutch": "nl"}
+ARGUMENT = r"\s*(?:\[[^\]]*\])*\s*\{((?:[^{}]|\{[^{}]*\})*)\}"
+
+
+def read_latex(path: Path) -> Contents:
+    """Standard LaTeX in one file. What an author's own macros produce cannot be counted."""
+    contents = Contents()
+    mark = contents.counts
+    text = re.sub(r"(?<!\\)%.*", "", path.read_text(encoding="utf-8"))
+    if re.search(r"\\(?:input|include|subfile)\b", text):
+        raise Indeterminate("it pulls in other .tex files. Join them into one first, for example with latexpand")
+    preamble, found, body = text.partition(r"\begin{document}")
+    if not found:
+        preamble, body = "", text
+    body = body.partition(r"\end{document}")[0]
+    if re.search(r"\\(?:newenvironment|NewDocumentEnvironment|def|newcommand|NewDocumentCommand)\b[^\n]*\\(?:begin|includegraphics|item|section)", text):
+        raise Indeterminate("its own macros create figures, lists, tables or headings, which cannot be counted. Use a person's counts of the output of LaTeX instead")
+    named = re.search(r"lang\s*=\s*([A-Za-z-]+)", preamble)
+    packed = re.search(r"\\usepackage\[([^\]]*)\]\{babel\}|\\setdefaultlanguage(?:\[[^\]]*\])?\{(\w+)\}", preamble)
+    if named:
+        contents.language = named[1]
+    elif packed:
+        contents.language = LANGUAGES.get((packed[1] or packed[2]).split(",")[-1].strip().removeprefix("main="), "")
+
+    body = re.sub(r"\\begin\{(verbatim|lstlisting|minted)\*?\}.*?\\end\{\1\*?\}", " ", body, flags=re.S)
+    body, blocks = re.subn(rf"\\begin\{{({MATH_BLOCKS})(\*?)\}}.*?\\end\{{\1\2\}}", " ", body, flags=re.S)
+    body, inline = re.subn(r"(?<!\\)\$\$.+?(?<!\\)\$\$|(?<!\\)\\\[.+?\\\]|\\\(.+?\\\)|(?<!\\)\$[^$]+?(?<!\\)\$", " ", body, flags=re.S)
+    mark["equation"] = mark["math-structure"] = blocks + inline
+    contents.links = {u for u in re.findall(r"\\(?:href|url)\s*\{([^}]*)\}", body) if is_web(u)}
+    body = re.sub(r"\\href\s*\{[^}]*\}", " ", body)
+
+    for options in re.findall(r"\\includegraphics\*?\s*(?:\[([^\]]*)\])?\s*\{", body):
+        if re.search(r"\bartifact\b", options):
+            continue
+        mark["figure"] += 1
+        described = re.search(r"\balt\s*=\s*(?:\{([^}]*)\}|([^,\]]+))", options)
+        name = (described[1] or described[2] or "").strip() if described else ""
+        if name and not base.PLACEHOLDER.search(name):
+            mark["figure-description"] += 1
+    mark["figure"] += len(re.findall(r"\\begin\{tikzpicture\}", body))
+    body = re.sub(r"\\begin\{tikzpicture\}.*?\\end\{tikzpicture\}", " ", body, flags=re.S)
+    for _, table in re.findall(r"\\begin\{(tabular[x*]?|longtable|tabulary)\}(.*?)\\end\{\1\}", body, flags=re.S):
+        mark["table"] += 1
+        table = re.sub(r"\\(?:hline|toprule|midrule|bottomrule|endhead|endfirsthead|endfoot|endlastfoot)\b|\\c(?:line|midrule)(?:\([^)]*\))?\{[^}]*\}", "", table)
+        rows = [r for r in re.split(r"\\\\(?:\[[^\]]*\])?", table) if r.strip() and not re.match(r"\s*\\caption", r)]
+        mark["table-cell"] += sum(len(re.split(r"(?<!\\)&", r)) for r in rows)
+    mark["heading"] = len(re.findall(r"\\(?:part|chapter|(?:sub){0,2}section|(?:sub)?paragraph)\*?\s*[\[{]", body)) + (r"\maketitle" in body)
+    mark["list-item"] = len(re.findall(r"\\item\b", body))
+
+    body = re.sub(r"\\(?:label|ref|eqref|pageref|autoref|cref|Cref|cite\w*|includegraphics\*?|bibliography|bibliographystyle|vspace\*?|hspace\*?|begin|end|usepackage|setlength|input)"
+                  + ARGUMENT, " ", body)
+    body = re.sub(r"(?<=\s)\{[|lcrpmbX@{}.\d\s]*\}", " ", body)
+    body = re.sub(r"\\[A-Za-z]+\*?(?:\[[^\]]*\])?|\\[^A-Za-z]|[{}~]", " ", body)
+    contents.words = words_of(body)
     return contents
 
 
@@ -305,8 +376,9 @@ def read_docx(path: Path) -> Contents:
             mark["table-cell"] += 1
         elif node.tag == M + "oMath" and not in_math:
             mark["equation"] += 1
+            mark["math-structure"] += 1
             in_math = True
-        elif node.tag in {W + "t", M + "t"}:
+        elif node.tag == W + "t":
             text.append(node.text or "")
         elif node.tag in {W + "tab", W + "br"}:
             text.append(" ")
@@ -341,7 +413,7 @@ def read_pdf(path: Path, pages: range | None) -> Contents:
         contents.language = base._text(pdf.Root.get("/Lang"))
         tree = pdf.Root.get("/StructTreeRoot")
         if tree is None or tree.get("/K") is None:
-            contents.unknown = set(KINDS) - {"web-link"}
+            contents.unknown = set(KINDS) - {"web-link", "math-structure"}
         else:
             _count_tags(pikepdf, tree, {p.objgen: i for i, p in enumerate(pdf.pages, 1)}, wanted, contents)
         for number in wanted:
@@ -386,7 +458,7 @@ def _count_tags(pikepdf: Any, tree: Any, pages: dict[tuple[int, int], int], want
             name = roles[name]
         description = base._text(node.get("/Alt")) or base._text(node.get("/ActualText"))
         tags.append([PDF_KINDS.get(name.lstrip("/"), ""), page, False, parent,
-                     bool(description) and not base.PLACEHOLDER.search(description)])
+                     bool(description) and not base.PLACEHOLDER.search(description), node.get("/AF") is not None])
         here, up = len(tags) - 1, parent
         while page is not None and up >= 0 and tags[up][1] is None:
             tags[up][1] = page
@@ -394,11 +466,13 @@ def _count_tags(pikepdf: Any, tree: Any, pages: dict[tuple[int, int], int], want
         if node.get("/K") is not None:
             stack.append((node.get("/K"), here))
     everything = wanted == set(pages.values())
-    for kind, page, filled, _, described in tags:
+    for kind, page, filled, _, described, mathml in tags:
         if kind and (everything or page in wanted) and (filled or kind not in NEEDS_CONTENT):
             contents.counts[kind] += 1
             if kind == "figure" and described:
                 contents.counts["figure-description"] += 1
+            if kind == "equation" and mathml:
+                contents.counts["math-structure"] += 1
 
 
 def without_running_heads(pages: list[str]) -> Iterator[str]:
@@ -414,14 +488,14 @@ def without_running_heads(pages: list[str]) -> Iterator[str]:
 # ---- Comparing --------------------------------------------------------------------------
 
 READERS = {".html": read_html, ".htm": read_html, ".xhtml": read_html, ".epub": read_epub, ".docx": read_docx,
-           ".md": read_markdown, ".markdown": read_markdown}
+           ".md": read_markdown, ".markdown": read_markdown, ".tex": read_latex}
 
 
 def read(path: Path, pages: range | None = None) -> Contents:
     """Raises ``Indeterminate`` when the document cannot be read completely."""
     suffix = path.suffix.lower()
     if suffix != ".pdf" and suffix not in READERS:
-        raise Indeterminate(f"{suffix or 'this kind of file'} is not supported; use HTML, EPUB, Word (.docx), Markdown or PDF")
+        raise Indeterminate(f"{suffix or 'this kind of file'} is not supported; use HTML, EPUB, Word (.docx), Markdown, LaTeX or PDF")
     if pages is not None and suffix != ".pdf":
         raise Indeterminate("--pages works only for a PDF source")
     try:

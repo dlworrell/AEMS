@@ -69,7 +69,7 @@ def standards_checked(kinds: set[str], browser: bool) -> dict[str, list[str]]:
             later = order(aa & AFTER_WCAG_20)
             extra = f" The newer ones are {', '.join(later)}." if later else " None of the newer ones was tested; the browser check does that."
             lines.append(f"WCAG 2.2 Levels A and AA (ISO/IEC 40500:2025): {len(aa)} of {WCAG_22_TOTAL} criteria tested.{extra}")
-            lines.append(f"{STANDARD} (Catalyst): names for tables and links that make sense alone"
+            lines.append(f"{STANDARD} (Catalyst): names for tables, links that make sense alone and equations with real structure"
                          + (", reduced motion, doubled text size and reading comfort." if browser else "."))
         else:
             lines.append(f"PDF/UA-1 (ISO 14289-1:2014): parts of clauses {', '.join(PDF_UA_CLAUSES)}. PDF/UA-2 has no separate checks.")
@@ -253,6 +253,16 @@ def name_of(node: Node, ids: dict[str, Node], labels: dict[str, str]) -> str:
     return text_of(node) or node.get("title")
 
 
+TEX = re.compile(r"\\[A-Za-z]+|[\^_]\{|\w[\^_]\w")
+
+
+def is_raw_tex(node: Node) -> bool:
+    """MathML that holds TeX as plain text, so it has no fractions, roots or powers to speak or braille."""
+    parts = [n for n in node.walk() if not n.tag.startswith("annotation") and not any(a.tag.startswith("annotation") for a in n.ancestors())]
+    leaves = [text_of(n) for n in parts if n.tag in {"mtext", "mi", "mo", "mn", "ms"}] or [text_of(node)]
+    return any(TEX.search(leaf) for leaf in leaves)
+
+
 def scan_html(path: str, source: str) -> list[Finding]:
     """Raises ``Indeterminate`` when the page cannot be read completely."""
     try:
@@ -329,6 +339,8 @@ def _scan_html(path: str, source: str) -> list[Finding]:
                 add(node, "table-name", COMFORT, "AES-ACC-001", "The table has no caption, so a listener cannot tell what it is before entering it.")
         if role in {"table", "grid"} and tag != "table" and not any(n.tag == "tr" or n.get("role") == "row" for n in node.walk()):
             add(node, "table-rows", FLOOR, "WCAG 1.3.1", "This is called a table but has no rows, so its cells run together as plain text.")
+        if tag == "math" and is_raw_tex(node):
+            add(node, "math-structure", CATALYST, "AES-ACC-001 mathematics", "The equation is LaTeX code inside MathML, so speech and braille get the code instead of the mathematics.")
         if tag == "video" and not any(c.tag == "track" and c.get("kind").lower() in {"captions", "subtitles"} for c in node.walk()):
             add(node, "captions", FLOOR, "WCAG 1.2.2", "The video has no captions track.")
         if tag in {"video", "audio"} and "autoplay" in node.attrs and "muted" not in node.attrs and "controls" not in node.attrs:

@@ -26,8 +26,8 @@ cannot, and AEMS is standard-library only.
    `scripts/aes_acc_001_render.py` opens HTML in Chrome for contrast, focus,
    keyboard traps, enlargement, reflow, spacing, target size and motion.
    `scripts/aes_acc_001_compare.py` compares a source with what was made from
-   it, across HTML, EPUB, Word, Markdown and PDF, and reports anything lost
-   without being declared.
+   it, across HTML, EPUB, Word, Markdown, LaTeX and PDF, and reports anything
+   lost without being declared.
 2. **Three pinned dependencies,** pikepdf, pypdf and Playwright, in
    `requirements/acc001.txt`. Only the AES-ACC-001 workflows install them.
    Chrome is the copy on the runner. Without a dependency the result is

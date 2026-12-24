@@ -56,6 +56,8 @@ class HtmlTests(unittest.TestCase):
             "no headers": ("<th", "<td", "table-headers", "floor"),
             "no caption": ("<caption>Sizes</caption>", "", "table-name", "comfort"),
             "flat table": ("<ul>", '<div role="table">Bolt 12 mm Nut 9 mm</div><ul>', "table-rows", "floor"),
+            "TeX as MathML": ("<ul>", "<math><mtext>\\frac{a}{b}</mtext></math><ul>", "math-structure", "catalyst"),
+            "power as text": ("<ul>", "<math><mtext>x^2</mtext></math><ul>", "math-structure", "catalyst"),
             "empty heading": ("<h2>Fins</h2>", "<h2> </h2>", "heading-empty", "floor"),
             "heading jump": ("<h2>Fins</h2>", "<h4>Fins</h4>", "heading-structure", "catalyst"),
             "no main heading": ("<h1>Rocket parts</h1>", "", "heading-structure", "catalyst"),
@@ -80,7 +82,8 @@ class HtmlTests(unittest.TestCase):
         for body in ('<button aria-label="Close">×</button>', '<button><img src="x" alt="Close"></button>',
                      '<span id="c">Close</span><button aria-labelledby="c"></button>', '<input type="submit">',
                      '<svg role="img" aria-label="A fin"></svg>', '<svg><title>A fin</title></svg>',
-                     '<div hidden><img src="x"></div>', '<img src="x" role="presentation">'):
+                     '<div hidden><img src="x"></div>', '<img src="x" role="presentation">',
+                     r'<math><semantics><msup><mi>x</mi><mn>2</mn></msup><annotation encoding="application/x-tex">x^2</annotation></semantics></math>'):
             with self.subTest(body):
                 self.assertEqual(checks(GOOD.replace("<ul>", body + "<ul>")), set())
         for body in ('<button><span aria-hidden="true">×</span></button>', '<input type="button">', '<input placeholder="Name">',

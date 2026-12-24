@@ -1,4 +1,4 @@
-"""AES-ACC-001 conversion check: one document in five formats, then one loss at a time."""
+"""AES-ACC-001 conversion check: one document in six formats, then one loss at a time."""
 
 import importlib.util
 import json
@@ -46,6 +46,19 @@ Fin
 | Fin | 40 mm |
 
 $x$
+"""
+LATEX = r"""\documentclass{article}
+\usepackage[swedish,english]{babel}
+\begin{document}
+\section{Rocket parts} % \section{Not this}
+\subsection*{Fins}
+""" + TEXT + r""". See the \href{https://example.org/fins}{drawings}.
+\begin{itemize}\item Sand the edge \item Seal the grain\end{itemize}
+\begin{figure}\includegraphics[width=2cm,alt={A swept fin with three holes}]{fin}\caption{Fin}\end{figure}
+\begin{tabular}{ll}\hline Part & Width \\ \hline Fin & 40 mm \\ \end{tabular}
+\[ x \]
+\begin{verbatim}\section{no} $y$\end{verbatim}
+\end{document}
 """
 W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
 STYLES = (f'<w:styles {W}><w:docDefaults><w:rPrDefault><w:rPr><w:lang w:val="en-US"/></w:rPr></w:rPrDefault></w:docDefaults>'
@@ -116,7 +129,7 @@ class Fixture(unittest.TestCase):
 
 class CompareTests(Fixture):
     def test_every_format_carries_the_same_document(self) -> None:
-        names = [self.write("out.html", HTML), self.write("out.md", MARKDOWN), self.docx(docx_body()), self.epub(HTML)]
+        names = [self.write("out.html", HTML), self.write("out.md", MARKDOWN), self.write("out.tex", LATEX), self.docx(docx_body()), self.epub(HTML)]
         for source in names:
             with self.subTest(source):
                 report = self.run_on(*names, source=source)
@@ -136,7 +149,8 @@ class CompareTests(Fixture):
             "empty heading": ("<h2>Fins</h2>", "<h2></h2><p>Fins</p>", {"lost-heading"}),
             "list item": ("<li>Seal the grain</li>", "<p>Seal the grain</p>", {"lost-list-item"}),
             "flat table": (HTML[HTML.index("<table>"):HTML.index("</table>") + 8], '<div role="table">Part Width Fin 40 mm</div>', {"lost-table-cell"}),
-            "equation": ("<math><mi>x</mi></math>", "x", {"lost-equation"}),
+            "equation": ("<math><mi>x</mi></math>", "x", {"lost-equation", "lost-math-structure"}),
+            "equation as code": ("<mi>x</mi>", r"<mtext>\frac{x}{2}</mtext>", {"lost-math-structure"}),
             "link": (' href="https://example.org/fins"', "", {"lost-web-link"}),
             "language": (' lang="en"', "", {"lost-language"}),
             "text": (TEXT, "The swept fin", {"lost-text"}),
@@ -194,6 +208,17 @@ class CompareTests(Fixture):
         self.assertIn("Equal counts do not show that a conversion is correct or accessible.", text)
         for check in compare.HUMAN_CHECKS:
             self.assertIn(check, text)
+
+    def test_latex_that_cannot_be_counted_needs_a_person(self) -> None:
+        for line in (r"\input{chapter}", r"\newcommand{\fig}[1]{\includegraphics{#1}}"):
+            with self.subTest(line):
+                self.write("part.tex", LATEX.replace(r"\begin{document}", line + "\n" + r"\begin{document}"))
+                self.assertEqual(self.run_on("source.html", source="part.tex")["outcome"], "indeterminate")
+
+    def test_latex_mathematics(self) -> None:
+        self.write("m.tex", r"$a$ and \(b\) and $$c$$ and \[d\] for \$5 or \$6 \begin{align*}e&=f\\g&=h\end{align*}")
+        found = compare.read(self.root / "m.tex")
+        self.assertEqual((found.counts["equation"], found.counts["table"]), (5, 0))
 
     def test_page_ranges(self) -> None:
         self.assertEqual(list(compare.page_range("2-4")), [2, 3, 4])
