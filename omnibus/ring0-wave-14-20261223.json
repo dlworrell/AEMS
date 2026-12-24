@@ -1,7 +1,7 @@
 {
   "schema": "aems.omnibus-manifest.v1",
   "id": "ring0-wave-14-20261223",
-  "summary": "Land the two finished fitment fixes: Just-a-Geek-LLC #26 and Rocket_demo #24",
+  "summary": "Land two finished fitment fixes (Just-a-Geek-LLC #26, Rocket_demo #24) and the signed Capy setup",
   "entries": [
     {
       "repository": "dlworrell/Just-a-Geek-LLC",
@@ -16,6 +16,13 @@
       "base": "dev-daily",
       "head_sha": "888964550a9c2b06f0003b00ef0ed7d2113f4502",
       "title": "docs(apple): state minimum Xcode and deployment targets"
+    },
+    {
+      "repository": "dlworrell/Rocket_demo",
+      "pull_request": 28,
+      "base": "dev-daily",
+      "head_sha": "09e6171fe0819eecfdcb619aa0bb63e374cb4bc7",
+      "title": "Track Capy setup and show demo output in the README (signed)"
     }
   ]
 }
