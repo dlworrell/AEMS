@@ -1,0 +1,118 @@
+name: AES-ACC-001 Distributed Checks
+
+# Reusable accessibility checks for a governed repository's HTML and PDF files.
+# A caller pins this workflow and passes the same AEMS commit as `aems_ref`:
+#
+#   jobs:
+#     aes-acc-001:
+#       uses: dlworrell/AEMS/.github/workflows/aes-acc-001-distributed.yml@<40-hex sha>
+#       with:
+#         aems_ref: <the same 40-hex sha>
+#         site: public
+#
+# Call it from `pull_request` and `push` only: it opens the repository's pages
+# in Chrome, so it must never hold a secret or a write token. It needs only
+# `contents: read`. Mode stays "report-only" until the owner approves the
+# repository's move to enforcement (Catylist ADR-0007 §2.5).
+
+on:
+  workflow_call:
+    inputs:
+      aems_ref:
+        description: Full 40-hex AEMS commit providing the scanners; match the pinned workflow ref.
+        required: true
+        type: string
+      site:
+        description: Folder the published files are in, relative to the repository root.
+        required: false
+        default: "."
+        type: string
+      browser:
+        description: Also open the HTML in Chrome. Turn off for a repository with only PDFs.
+        required: false
+        default: true
+        type: boolean
+      mode:
+        description: report-only or enforce.
+        required: false
+        default: report-only
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: AES-ACC-001 HTML and PDF accessibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Validate the inputs
+        env:
+          AEMS_REF: ${{ inputs.aems_ref }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          if [[ ! "$AEMS_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=AES-ACC-001::aems_ref must be a full 40-hex commit"
+            exit 2
+          fi
+          if [[ "$MODE" != "report-only" && "$MODE" != "enforce" ]]; then
+            echo "::error title=AES-ACC-001::mode must be report-only or enforce"
+            exit 2
+          fi
+
+      - name: Check out governed repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: governed
+          persist-credentials: false
+
+      - name: Check out pinned AEMS scanners
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dlworrell/AEMS
+          ref: ${{ inputs.aems_ref }}
+          path: aems
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install the PDF reader and browser driver
+        run: python3 -m pip install --disable-pip-version-check --no-input -r aems/requirements/acc001.txt
+
+      - name: Check the files, then the pages in Chrome
+        env:
+          SITE: ${{ inputs.site }}
+          BROWSER: ${{ inputs.browser }}
+          MODE: ${{ inputs.mode }}
+          REPO: ${{ github.repository }}
+        run: |
+          out="$RUNNER_TEMP/aes-acc-001"
+          mkdir -p "$out"
+          worst=0
+          run() {
+            local name="$1" code=0
+            shift
+            python3 "$@" --repo-name "$REPO" --format json > "$out/$name.json" || code=$?
+            python3 "$@" --repo-name "$REPO" --report-only > "$out/$name.md" || code=2
+            cat "$out/$name.md" >> "$GITHUB_STEP_SUMMARY"
+            if (( code > worst )); then worst=$code; fi
+          }
+          run files aems/scripts/aes_acc_001_scan.py governed "$SITE"
+          if [[ "$BROWSER" == "true" ]]; then
+            run browser aems/scripts/aes_acc_001_render.py governed --site "$SITE"
+          fi
+          echo "worst outcome code: $worst (0 pass, 1 violation, 2 indeterminate)"
+          if [[ "$MODE" == "enforce" ]]; then exit "$worst"; fi
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aes-acc-001-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/aes-acc-001/
+          if-no-files-found: error
+          retention-days: 30
