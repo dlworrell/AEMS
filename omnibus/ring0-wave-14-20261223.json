@@ -1,0 +1,45 @@
+{
+  "approval": {
+    "base": "dev-daily",
+    "merge_commit": "c2bdd03712e4f4d7a6901500b44ad1c81cab53d9",
+    "merged_by": "dlworrell",
+    "pull_request": 249,
+    "url": "https://github.com/dlworrell/AEMS/pull/249"
+  },
+  "entries": {
+    "dlworrell/Just-a-Geek-LLC#32": {
+      "approved_head": "2d92644aa82c8eaa423071bf16ec5ca054da7004",
+      "at": "2026-12-24T06:41:48Z",
+      "detail": "all 2 checks passed",
+      "merge_commit": "63a44b2172715fef894b7c1675ef03adbbd19755",
+      "status": "merged"
+    },
+    "dlworrell/Rocket_demo#27": {
+      "approved_head": "888964550a9c2b06f0003b00ef0ed7d2113f4502",
+      "at": "2026-12-24T06:41:48Z",
+      "detail": "all 1 checks passed",
+      "merge_commit": "9927908acc09e1126ae61cf8cf619d7dab3ae546",
+      "status": "merged"
+    },
+    "dlworrell/Rocket_demo#28": {
+      "approved_head": "09e6171fe0819eecfdcb619aa0bb63e374cb4bc7",
+      "at": "2026-12-24T06:41:48Z",
+      "detail": "all 1 checks passed",
+      "merge_commit": "5a69bf523a9a61a22d3b00aadc88844721dbe89b",
+      "status": "merged"
+    }
+  },
+  "id": "ring0-wave-14-20261223",
+  "runs": [
+    {
+      "at": "2026-12-24T06:41:48Z",
+      "dry_run": false,
+      "statuses": [
+        "merged",
+        "merged",
+        "merged"
+      ]
+    }
+  ],
+  "schema": "aems.omnibus-result.v1"
+}
