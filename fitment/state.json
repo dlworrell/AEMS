@@ -198,6 +198,7 @@
     "dlworrell/Just-a-Geek-LLC:fitment/source:4ddf6274277dca3420894a2153417c8f55280375": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:c2665d895b22",
     "dlworrell/Just-a-Geek-LLC:fitment/source:63a44b2172715fef894b7c1675ef03adbbd19755": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:2cb2f1c2bd23",
     "dlworrell/Just-a-Geek-LLC:fitment/source:68091801723d15004dc9505b46a2b3d2b55f6302": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:0d94e967328f",
+    "dlworrell/Just-a-Geek-LLC:fitment/source:776ada1d95387b9da299d21c2e27062b936a3b01": "success:fitment \u2192 main is the ADR-0013 promotion path:72796b7667c7",
     "dlworrell/Just-a-Geek-LLC:fitment/source:909fe567cdd9041dcbfad2116bcadd9757785fd8": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:2d56b46ff726",
     "dlworrell/Just-a-Geek-LLC:fitment/source:95599413cba467aa74fc302b4c8bf9d3b2d0a641": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:4cd68ef948d6",
     "dlworrell/Just-a-Geek-LLC:fitment/source:a47d87e78ff324572e32971686cf5356b4a2e748": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:0d94e967328f",
@@ -209,6 +210,7 @@
     "dlworrell/Just-a-Geek-LLC:fitment:318a476eaaeff05c335cde98002aa9a29d593260": "success:Ready for release:9b4bf2a9ec51",
     "dlworrell/Just-a-Geek-LLC:fitment:36c3407d4eead976f565bfdb982b58c35432fd91": "success:Ready for release:3c6a12b7edd5",
     "dlworrell/Just-a-Geek-LLC:fitment:75f590893eeb50f091525d4dfacc4b3eff8b6be4": "failure:Not ready for release:75f8ce9a1a85",
+    "dlworrell/Just-a-Geek-LLC:fitment:776ada1d95387b9da299d21c2e27062b936a3b01": "success:Ready for release:6c7e3d33e8a7",
     "dlworrell/Just-a-Geek-LLC:fitment:a736c7c164d2cc03f07396cfcdd998509d6d12a1": "success:Ready for release:38ecdfbbd3ca",
     "dlworrell/Just-a-Geek-LLC:fitment:cd3731e6db665b68128370a720b0232a37e145e9": "failure:Not ready for release:7e1389e399c9",
     "dlworrell/Just-a-Geek-LLC:fitment:d74a6e1166e87c89a034fedcde6743e9cda01fe6": "success:Ready for release:39892fc1c19a",
@@ -567,7 +569,7 @@
       "reviewed": "cb1d6f6452c6bff2b34ba926c031b876e170465b"
     },
     "dlworrell/Just-a-Geek-LLC": {
-      "reviewed": "75f590893eeb50f091525d4dfacc4b3eff8b6be4"
+      "reviewed": "776ada1d95387b9da299d21c2e27062b936a3b01"
     },
     "dlworrell/P0": {
       "reviewed": "0ac8e6f0f1c589f9d739b0a4e3a4181568db36f7"
