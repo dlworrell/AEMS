@@ -55,6 +55,7 @@ class HtmlTests(unittest.TestCase):
             "vague link": (">cut from ply</a>", ">Click here</a>", "link-purpose", "comfort"),
             "no headers": ("<th", "<td", "table-headers", "floor"),
             "no caption": ("<caption>Sizes</caption>", "", "table-name", "comfort"),
+            "flat table": ("<ul>", '<div role="table">Bolt 12 mm Nut 9 mm</div><ul>', "table-rows", "floor"),
             "empty heading": ("<h2>Fins</h2>", "<h2> </h2>", "heading-empty", "floor"),
             "heading jump": ("<h2>Fins</h2>", "<h4>Fins</h4>", "heading-structure", "catalyst"),
             "no main heading": ("<h1>Rocket parts</h1>", "", "heading-structure", "catalyst"),

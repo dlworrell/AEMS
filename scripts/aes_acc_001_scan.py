@@ -327,6 +327,8 @@ def _scan_html(path: str, source: str) -> list[Finding]:
                 add(node, "table-headers", FLOOR, "WCAG 1.3.1", "The table has no header cells.")
             elif cells and not (any(n.tag == "caption" for n in node.walk()) or name_of_table(node, ids)):
                 add(node, "table-name", COMFORT, "AES-ACC-001", "The table has no caption, so a listener cannot tell what it is before entering it.")
+        if role in {"table", "grid"} and tag != "table" and not any(n.tag == "tr" or n.get("role") == "row" for n in node.walk()):
+            add(node, "table-rows", FLOOR, "WCAG 1.3.1", "This is called a table but has no rows, so its cells run together as plain text.")
         if tag == "video" and not any(c.tag == "track" and c.get("kind").lower() in {"captions", "subtitles"} for c in node.walk()):
             add(node, "captions", FLOOR, "WCAG 1.2.2", "The video has no captions track.")
         if tag in {"video", "audio"} and "autoplay" in node.attrs and "muted" not in node.attrs and "controls" not in node.attrs:

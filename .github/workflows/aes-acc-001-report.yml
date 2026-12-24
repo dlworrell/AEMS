@@ -35,7 +35,7 @@ jobs:
 
       - name: Confirm nothing will be skipped
         run: |
-          python3 -c "import pikepdf, playwright"
+          python3 -c "import pikepdf, playwright, pypdf"
           google-chrome --version
 
       - name: Prove the file and browser checks

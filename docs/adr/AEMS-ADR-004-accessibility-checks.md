@@ -13,17 +13,22 @@ The owner asked for an accessibility test for HTML and PDF documents that
 applies Section 508 in full and goes on to meet his own accessibility
 principles. No repository has one that reads finished files.
 `engineering-docs-toolkit` checks its own document model before output, which
-cannot show what the exported file contains.
+cannot show what the exported file contains. A first run also showed that a
+conversion can look clean only because its figures, tables and headings are
+gone, so checking the output alone is not enough.
 
 HTML can be read with the standard library. PDF structure and rendered pages
 cannot, and AEMS is standard-library only.
 
 ## Decision
 
-1. **Two scanners.** `scripts/aes_acc_001_scan.py` reads HTML and PDF files.
+1. **Two scanners and a comparison.** `scripts/aes_acc_001_scan.py` reads HTML and PDF files.
    `scripts/aes_acc_001_render.py` opens HTML in Chrome for contrast, focus,
    keyboard traps, enlargement, reflow, spacing, target size and motion.
-2. **Two pinned dependencies,** pikepdf and Playwright, in
+   `scripts/aes_acc_001_compare.py` compares a source with what was made from
+   it, across HTML, EPUB, Word, Markdown and PDF, and reports anything lost
+   without being declared.
+2. **Three pinned dependencies,** pikepdf, pypdf and Playwright, in
    `requirements/acc001.txt`. Only the AES-ACC-001 workflows install them.
    Chrome is the copy on the runner. Without a dependency the result is
    `indeterminate`, never `pass`.
@@ -51,4 +56,7 @@ cannot, and AEMS is standard-library only.
 - The PDF checks cover part of PDF/UA, not every machine-checkable condition.
 - The browser check runs a repository's own scripts. It has no secrets or
   write token, and requests to any other host are blocked.
-- Playwright and pikepdf updates are dependency changes for review.
+- A converter should count and declare its own losses. AEMS counts again,
+  separately, so that no converter grades its own work.
+- Counts do not prove order or meaning. A person still compares the two.
+- Playwright, pikepdf and pypdf updates are dependency changes for review.

@@ -175,6 +175,12 @@ python3 scripts/aes_acc_001_scan.py /path/to/repository public
 python3 scripts/aes_acc_001_render.py /path/to/repository --site public
 ```
 
+Check that a conversion lost nothing silently:
+
+```sh
+python3 scripts/aes_acc_001_compare.py /path/to/repository --source manual.pdf out.html out.epub
+```
+
 Preview a SecLists pin refresh without changing anything (add `--write` to
 rewrite the manifest):
 

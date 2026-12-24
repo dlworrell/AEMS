@@ -21,6 +21,10 @@ formulas, table headers, headings, tab order, links, form-field names, pages
 that are only a picture, text outside the tags, fonts with no readable text,
 bookmarks, and security settings that lock out assistive technology or copying.
 
+**Conversions:** a source against each file made from it: figures and their
+descriptions, tables and cells, headings, list items, equations, web links,
+language and words. Reads HTML, EPUB, Word (.docx), Markdown and PDF.
+
 ## Levels
 
 | Level | Meaning | Changes the outcome |
@@ -38,6 +42,38 @@ bookmarks, and security settings that lock out assistive technology or copying.
 | `indeterminate` | 2 | Nothing was found to check, a file could not be read, a dependency was missing, or the waiver file was wrong |
 
 `pass` does not mean accessible. Every report lists what a person must check.
+
+## Conversions
+
+```sh
+python3 scripts/aes_acc_001_compare.py /path/to/repository \
+  --source source/manual.pdf --pages 1-100 output/manual.html output/manual.epub
+```
+
+- At least 95 percent of the source's words must come through when the language
+  is the same. Lines repeated on many PDF pages, such as page headers, do not
+  count.
+- If the output is labelled as another language but more than 60 percent of its
+  source's words are still there, the label is wrong. Otherwise it is taken as a
+  translation and the words are not compared.
+- An untagged PDF or scan cannot say what it holds. A person counts it in an
+  inventory file: `{"schema": "aes.acc-001-inventory.v1", "counted_by": "Name",
+  "language": "sv", "counts": {"figure": 3, "heading": 12}}`. Without counts
+  for every kind the outcome is `indeterminate`.
+- A converter declares what it could not carry in `OUTPUT.losses.json`:
+
+```json
+{
+  "schema": "aes.acc-001-losses.v1",
+  "losses": [
+    {"kind": "figure", "count": 2, "where": "Pages 14 and 15", "reason": "Picture could not be extracted"}
+  ]
+}
+```
+
+The kinds are `figure`, `figure-description`, `table`, `table-cell`, `heading`,
+`list-item`, `equation` and `web-link`. Lost text and lost or wrong language
+cannot be declared away.
 
 ## Standards named in each report
 
@@ -81,7 +117,15 @@ Run by hand, not in CI:
   alternative and all 18 tables have no header cells. Both counts, and both
   link counts, were confirmed with a separate count of the PDF objects.
 
+- **An OCR pilot of that manual's first 100 pages, as HTML:** all 121 figures,
+  4 tables, 179 cells, 103 headings and 294 list items were lost, and Swedish
+  text was labelled English. The file check alone had reported only a missing
+  main heading. The pilot's own review had already noted the figures and layout.
+
 ## Known limits
+
+- EPUB and Word files are compared, but not yet scanned on their own.
+- A conversion's counts can match while the order or meaning is wrong.
 
 - The PDF checks cover part of PDF/UA. Use veraPDF as well before claiming it.
 - Contrast is measured on the page as first shown, in its light colours. Hover,
