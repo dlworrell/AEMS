@@ -313,6 +313,9 @@ def read_latex(path: Path) -> Contents:
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
+R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+FIELD_LINK = re.compile(r'\bHYPERLINK\s+"([^"]+)"')
 FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
 
 
@@ -340,9 +343,12 @@ def read_docx(path: Path) -> Contents:
                 chain = parents.get(based.get(W + "val")) if based is not None else None
         default = styles.find(f"{W}docDefaults/{W}rPrDefault/{W}rPr/{W}lang")
         contents.language = default.get(W + "val", "") if default is not None else ""
+    # Relationships also list linked pictures and links whose text is gone, so a target
+    # counts only where the document uses it as a hyperlink.
+    targets: dict[str, str] = {}
     if "word/_rels/document.xml.rels" in names:
-        contents.links = {r.get("Target", "") for r in package.xml("word/_rels/document.xml.rels")
-                          if r.get("TargetMode") == "External" and is_web(r.get("Target", ""))}
+        targets = {r.get("Id", ""): r.get("Target", "") for r in package.xml("word/_rels/document.xml.rels")
+                   if r.get("TargetMode") == "External" and is_web(r.get("Target", ""))}
     text: list[str] = []
     mark = contents.counts
 
@@ -359,11 +365,20 @@ def read_docx(path: Path) -> Contents:
         elif properties.find(W + "numPr") is not None or name in list_styles:
             mark["list-item"] += 1
 
+    def field_links(node: ElementTree.Element) -> None:
+        """Links written as fields. Word may split one field's code over several runs."""
+        codes = [f.get(W + "instr", "") for f in node.iter(W + "fldSimple")]
+        codes.append("".join(t.text or "" for t in node.iter(W + "instrText")))
+        contents.links.update(url for code in codes for url in FIELD_LINK.findall(code) if is_web(url))
+
     def visit(node: ElementTree.Element, in_math: bool) -> None:
         if node.tag == FALLBACK:
             return
+        if node.tag in {W + "hyperlink", A + "hlinkClick"} and node.get(R + "id") in targets:
+            contents.links.add(targets[node.get(R + "id")])
         if node.tag == W + "p":
             paragraph(node)
+            field_links(node)
         elif node.tag in {W + "drawing", W + "pict"}:
             described = next((e for e in node.iter() if e.tag.endswith("}docPr") or e.tag.endswith("}shape")), None)
             mark["figure"] += 1
@@ -430,7 +445,8 @@ def read_pdf(path: Path, pages: range | None) -> Contents:
 
 def _count_tags(pikepdf: Any, tree: Any, pages: dict[tuple[int, int], int], wanted: set[int], contents: Contents) -> None:
     roles = {str(k): str(v) for k, v in dict(tree.get("/RoleMap", {})).items()}
-    # Each tag: kind, page, whether it holds content, parent, and whether it has a description.
+    # Each tag: kind, own page, whether it holds content, parent, whether it has a description or
+    # MathML, the pages its content is on, and the pages named by it and the tags inside it.
     tags: list[list[Any]] = []
     stack: list[tuple[Any, int]] = [(tree.get("/K"), -1)]
     while stack:
@@ -443,12 +459,13 @@ def _count_tags(pikepdf: Any, tree: Any, pages: dict[tuple[int, int], int], want
         page = pages.get(node.Pg.objgen) if isinstance(node, pikepdf.Dictionary) and node.get("/Pg") is not None else None
         if not isinstance(node, pikepdf.Dictionary) or node.get("/S") is None:
             up = parent
-            while up >= 0:
-                if tags[up][2] and tags[up][1] is not None:
-                    break
+            while page is None and up >= 0:  # content without a page is on the page of the nearest tag that has one
+                page, up = tags[up][1], tags[up][3]
+            up = parent
+            while up >= 0 and not (tags[up][2] and (page is None or page in tags[up][6])):
                 tags[up][2] = True
-                if tags[up][1] is None:
-                    tags[up][1] = page
+                if page is not None:
+                    tags[up][6].add(page)
                 up = tags[up][3]
             continue
         name = str(node.get("/S"))
@@ -458,16 +475,16 @@ def _count_tags(pikepdf: Any, tree: Any, pages: dict[tuple[int, int], int], want
             name = roles[name]
         description = base._text(node.get("/Alt")) or base._text(node.get("/ActualText"))
         tags.append([PDF_KINDS.get(name.lstrip("/"), ""), page, False, parent,
-                     bool(description) and not base.PLACEHOLDER.search(description), node.get("/AF") is not None])
-        here, up = len(tags) - 1, parent
-        while page is not None and up >= 0 and tags[up][1] is None:
-            tags[up][1] = page
+                     bool(description) and not base.PLACEHOLDER.search(description), node.get("/AF") is not None, set(), set()])
+        here = up = len(tags) - 1
+        while page is not None and up >= 0 and page not in tags[up][7]:
+            tags[up][7].add(page)
             up = tags[up][3]
         if node.get("/K") is not None:
             stack.append((node.get("/K"), here))
     everything = wanted == set(pages.values())
-    for kind, page, filled, _, described, mathml in tags:
-        if kind and (everything or page in wanted) and (filled or kind not in NEEDS_CONTENT):
+    for kind, _, filled, _, described, mathml, covered, named in tags:
+        if kind and (everything or (covered or named) & wanted) and (filled or kind not in NEEDS_CONTENT):
             contents.counts[kind] += 1
             if kind == "figure" and described:
                 contents.counts["figure-description"] += 1

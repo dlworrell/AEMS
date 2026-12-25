@@ -24,6 +24,8 @@ Outcomes, exit codes and waivers are the same as the scanner's.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterator
+from contextlib import contextmanager
 import datetime as dt
 import functools
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -62,16 +64,32 @@ window.__acc = (() => {
   const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
     return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-  const background = (e) => {
+  const opacity = (e) => { let o = 1; for (let n = e; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; };
+  // When <html> has no background, the browser paints the one on <body> behind the whole page
+  // instead, so the opacity of <body> does not fade it.
+  const fill = (n) => {
+    const root = document.documentElement, own = (e) => rgba(getComputedStyle(e).backgroundColor);
+    const moved = own(root)[3] === 0 && getComputedStyle(root).backgroundImage === 'none';
+    if (moved && n === document.body) return [0, 0, 0, 0];
+    return own(moved && n === root ? document.body : n);
+  };
+  // The colours a reader sees: [text, background]. An element's opacity fades its text and its
+  // background together, towards whatever is behind that element. Null when a person has to judge.
+  const seen = (e, text) => {
     const layers = [];
     for (let n = e; n; n = n.parentElement) {
       const s = getComputedStyle(n);
       if (s.backgroundImage !== 'none' || s.mixBlendMode !== 'normal' || s.filter !== 'none' || s.backdropFilter && s.backdropFilter !== 'none') return null;
-      const c = rgba(s.backgroundColor);
-      if (c[3] > 0) layers.push(c);
-      if (c[3] === 1) break;
+      const c = fill(n);
+      layers.unshift([c, Number(s.opacity)]);
+      if (c[3] === 1 && opacity(n) === 1) break;
     }
-    return layers.reverse().reduce((under, top) => over(top, under), [255, 255, 255, 1]);
+    const paint = (i, behind, ink) => {
+      if (i === layers.length) return ink ? over(ink, behind) : behind;
+      const [color, o] = layers[i], inside = paint(i + 1, over(color, behind), ink);
+      return over([...inside.slice(0, 3), o], behind);
+    };
+    return [text, null].map((ink) => paint(0, [255, 255, 255, 1], ink));
   };
   const texts = () => {
     const out = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), seen = new Set();
@@ -82,8 +100,7 @@ window.__acc = (() => {
     }
     return out;
   };
-  const opacity = (e) => { let o = 1; for (let n = e; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; };
-  return {label, shown, rgba, over, ratio, background, texts, opacity};
+  return {label, shown, rgba, ratio, seen, texts};
 })();
 """
 
@@ -95,10 +112,11 @@ CONTRAST = r"""() => { const a = window.__acc, bad = [], unsure = [];
     const paint = getComputedStyle(e, hint ? '::placeholder' : null);
     if (e.closest(':disabled,[aria-disabled="true"]')) continue;
     const s = getComputedStyle(e), size = parseFloat(s.fontSize), bold = Number(s.fontWeight) >= 700;
-    const need = size >= 24 || (size >= 18.66 && bold) ? 3 : 4.5, back = a.background(e);
-    if (!back) { unsure.push(a.label(e)); continue; }
-    const c = a.rgba(paint.color); c[3] *= a.opacity(e) * (hint ? Number(paint.opacity) : 1);
-    const got = a.ratio(a.over(c, back), back);
+    const need = size >= 24 || (size >= 18.66 && bold) ? 3 : 4.5;
+    const c = a.rgba(paint.color); c[3] *= hint ? Number(paint.opacity) : 1;
+    const colors = a.seen(e, c);
+    if (!colors) { unsure.push(a.label(e)); continue; }
+    const got = a.ratio(...colors);
     if (got < need - 0.005) bad.push(`${a.label(e)}${hint ? ' hint text' : ''} has ${got.toFixed(2)}:1 and needs ${need}:1.`);
   } return {bad, unsure}; }"""
 
@@ -182,65 +200,63 @@ def check_page(browser: Any, origin: str, relative: str) -> tuple[list[Finding],
 
     url = f"{origin}/{urllib.parse.quote(relative)}"
 
-    def open_page(width: int = WIDTH, **options: Any) -> tuple[Any, Any]:
-        context = browser.new_context(viewport={"width": width, "height": HEIGHT}, service_workers="block", **options)
-        # A routed socket never connects unless the handler asks it to.
-        context.route_web_socket("**/*", lambda _: None)
-        context.route("**/*", lambda route: blocked(route, origin))
-        page = context.new_page()
-        response = page.goto(url, wait_until="load", timeout=30_000)
-        if response is None or not response.ok:
-            raise Indeterminate("the page did not load")
-        page.wait_for_timeout(300)
-        page.evaluate(HELPERS)
-        return context, page
+    @contextmanager
+    def open_page(width: int = WIDTH, **options: Any) -> Iterator[Any]:
+        """The loaded page. Its context is closed however the check ends."""
+        with browser.new_context(viewport={"width": width, "height": HEIGHT}, service_workers="block", **options) as context:
+            # A routed socket never connects unless the handler asks it to.
+            context.route_web_socket("**/*", lambda _: None)
+            context.route("**/*", lambda route: blocked(route, origin))
+            page = context.new_page()
+            response = page.goto(url, wait_until="load", timeout=30_000)
+            if response is None or not response.ok:
+                raise Indeterminate("the page did not load")
+            page.wait_for_timeout(300)
+            page.evaluate(HELPERS)
+            yield page
 
-    context, page = open_page(reduced_motion="reduce")
-    page.evaluate(MARK_HIDDEN)
-    try:
-        found += base.scan_html(relative, page.content())
-    except Indeterminate as exc:
-        problems.append(str(exc))
-    page.evaluate("() => document.querySelectorAll('[data-acc-hidden]').forEach((e) => e.removeAttribute('data-acc-hidden'))")
-    moving = page.evaluate("() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime > 5000 && a.effect.target).map((a) => window.__acc.label(a.effect.target))")
-    if moving:
-        add("motion", CATALYST, "WCAG 2.2.2, 2.3.3; AES-ACC-001", f"Movement carries on when the reader asks for less motion: {examples(moving)}.")
-    page.add_style_tag(content="*,*::before,*::after{transition:none!important;animation:none!important}")
-    contrast = page.evaluate(CONTRAST)
-    for message in dict.fromkeys(contrast["bad"]):
-        add("contrast", FLOOR, "WCAG 1.4.3", message)
-    small = page.evaluate(TARGETS)
-    if small:
-        add("target-size", CATALYST, "WCAG 2.5.8", f"Controls are smaller than 24 by 24 px and too close together: {examples(small)}.")
-    for message, names in page.evaluate(COMFORT_JS).items():
-        add("reading-comfort", COMFORT, "AES-ACC-001", f"{message} {examples(names)}.")
-    problems += check_keyboard(page, add, examples)
-    clipped = set(page.evaluate(CLIPPED))
-    page.add_style_tag(content="*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}p{margin-bottom:2em!important}")
-    lost = [n for n in page.evaluate(CLIPPED) if n not in clipped]
-    if lost:
-        add("text-spacing", CATALYST, "WCAG 1.4.12", f"Text is cut off when the reader widens its spacing: {examples(lost)}.")
-    context.close()
+    with open_page(reduced_motion="reduce") as page:
+        page.evaluate(MARK_HIDDEN)
+        try:
+            found += base.scan_html(relative, page.content())
+        except Indeterminate as exc:
+            problems.append(str(exc))
+        page.evaluate("() => document.querySelectorAll('[data-acc-hidden]').forEach((e) => e.removeAttribute('data-acc-hidden'))")
+        moving = page.evaluate("() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().endTime > 5000 && a.effect.target).map((a) => window.__acc.label(a.effect.target))")
+        if moving:
+            add("motion", CATALYST, "WCAG 2.2.2, 2.3.3; AES-ACC-001", f"Movement carries on when the reader asks for less motion: {examples(moving)}.")
+        page.add_style_tag(content="*,*::before,*::after{transition:none!important;animation:none!important}")
+        contrast = page.evaluate(CONTRAST)
+        for message in dict.fromkeys(contrast["bad"]):
+            add("contrast", FLOOR, "WCAG 1.4.3", message)
+        small = page.evaluate(TARGETS)
+        if small:
+            add("target-size", CATALYST, "WCAG 2.5.8", f"Controls are smaller than 24 by 24 px and too close together: {examples(small)}.")
+        for message, names in page.evaluate(COMFORT_JS).items():
+            add("reading-comfort", COMFORT, "AES-ACC-001", f"{message} {examples(names)}.")
+        problems += check_keyboard(page, add, examples)
+        clipped = set(page.evaluate(CLIPPED))
+        page.add_style_tag(content="*{line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}p{margin-bottom:2em!important}")
+        lost = [n for n in page.evaluate(CLIPPED) if n not in clipped]
+        if lost:
+            add("text-spacing", CATALYST, "WCAG 1.4.12", f"Text is cut off when the reader widens its spacing: {examples(lost)}.")
 
-    context, page = open_page(320)
-    if page.evaluate(OVERFLOW) > 2:
-        add("reflow", CATALYST, "WCAG 1.4.10", "At 320 px wide, or 400 percent zoom, the page scrolls sideways.")
-    context.close()
+    with open_page(320) as page:
+        if page.evaluate(OVERFLOW) > 2:
+            add("reflow", CATALYST, "WCAG 1.4.10", "At 320 px wide, or 400 percent zoom, the page scrolls sideways.")
 
     # Zooming to 200 percent halves the space the page has.
-    context, page = open_page(WIDTH // 2)
-    zoomed = page.evaluate(CLIPPED)
-    context.close()
-    context, page = open_page()
-    clipped = set(page.evaluate(CLIPPED))
-    lost = [n for n in zoomed if n not in clipped]
-    if lost:
-        add("enlarge", FLOOR, "WCAG 1.4.4", f"Text is cut off at 200 percent zoom: {examples(lost)}.")
-    page.evaluate(DOUBLE_TEXT)
-    lost = [n for n in page.evaluate(CLIPPED) if n not in clipped]
-    if lost:
-        add("text-enlarge", CATALYST, "AES-ACC-001 large text", f"Text is cut off when the reader doubles the text size alone: {examples(lost)}.")
-    context.close()
+    with open_page(WIDTH // 2) as page:
+        zoomed = page.evaluate(CLIPPED)
+    with open_page() as page:
+        clipped = set(page.evaluate(CLIPPED))
+        lost = [n for n in zoomed if n not in clipped]
+        if lost:
+            add("enlarge", FLOOR, "WCAG 1.4.4", f"Text is cut off at 200 percent zoom: {examples(lost)}.")
+        page.evaluate(DOUBLE_TEXT)
+        lost = [n for n in page.evaluate(CLIPPED) if n not in clipped]
+        if lost:
+            add("text-enlarge", CATALYST, "AES-ACC-001 large text", f"Text is cut off when the reader doubles the text size alone: {examples(lost)}.")
     return found, list(dict.fromkeys(contrast["unsure"])), problems
 
 
@@ -248,13 +264,14 @@ def check_keyboard(page: Any, add: Any, examples: Any) -> list[str]:
     """Tab through the page and compare each stop with and without focus.
 
     After the last stop Chrome gives focus to the page body. Coming back to an
-    earlier stop without that means the keyboard is caught in a loop, unless
-    Escape lets it out. Returns what could not be finished.
+    earlier stop without that, or never leaving one, means the keyboard is caught,
+    unless Escape lets it out. Returns what could not be finished.
     """
     page.evaluate("() => { document.activeElement?.blur(); window.scrollTo(0, 0); }")
     hidden: list[str] = []
     previous, repeats, seen = None, 0, set()
     after_escape: int | None = None
+    escaped = None  # the stop that was already given its chance to let go on Escape
     unfinished = [f"the page has more than {MAX_TABS} keyboard stops, so the rest were not checked"]
     for _ in range(MAX_TABS):
         page.keyboard.press("Tab")
@@ -266,7 +283,10 @@ def check_keyboard(page: Any, add: Any, examples: Any) -> list[str]:
         key = element.evaluate("(e) => { window.__n = window.__n || 0; return e.__acc ||= ++window.__n; }")
         repeats = repeats + 1 if key == previous else 0
         native = element.evaluate("(e) => ['VIDEO', 'AUDIO', 'IFRAME', 'INPUT'].includes(e.tagName)")
-        if repeats >= (40 if native else 3):
+        if repeats >= (40 if native else 3) and escaped != key:
+            page.keyboard.press("Escape")
+            escaped, repeats = key, 0
+        elif repeats >= (40 if native else 3):
             add("keyboard-trap", FLOOR, "WCAG 2.1.2", f"The keyboard cannot leave {element.evaluate('(e) => window.__acc.label(e)')}.")
             return []
         if key in seen and key != previous:
