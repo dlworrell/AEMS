@@ -65,7 +65,8 @@ STYLES = (f'<w:styles {W}><w:docDefaults><w:rPrDefault><w:rPr><w:lang w:val="en-
           '<w:style w:styleId="Rubrik1"><w:name w:val="heading 1"/></w:style>'
           '<w:style w:styleId="Own"><w:name w:val="Own"/><w:basedOn w:val="Rubrik1"/></w:style></w:styles>')
 RELS = ('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        '<Relationship Id="r1" TargetMode="External" Target="https://example.org/fins"/></Relationships>')
+        '<Relationship Id="r1" TargetMode="External" Target="https://example.org/fins"/>'
+        '<Relationship Id="r2" TargetMode="External" Target="https://example.org/photo.png"/></Relationships>')
 OPF = ('<package xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:language>en</dc:language>'
        '</metadata><manifest><item id="n" href="nav.xhtml" properties="nav"/><item id="a" href="text/a%20b.xhtml"/></manifest>'
        '<spine><itemref idref="n"/><itemref idref="a"/></spine></package>')
@@ -78,6 +79,9 @@ def word(inner: str = "", style: str = "", extra: str = "") -> str:
     return f"<w:p><w:pPr>{mark}{extra}</w:pPr><w:r><w:t>{inner}</w:t></w:r></w:p>"
 
 
+LINK = '<w:p><w:hyperlink r:id="r1"><w:r><w:t>drawings.</w:t></w:r></w:hyperlink></w:p>'
+
+
 def docx_body() -> str:
     number = "<w:numPr><w:numId w:val=\"1\"/></w:numPr>"
     picture = ('<w:p><w:r><mc:AlternateContent><mc:Choice><w:drawing><wp:inline><wp:docPr id="1" name="p" descr="A swept fin with three holes"/>'
@@ -85,7 +89,7 @@ def docx_body() -> str:
 
     def row(*items: str) -> str:
         return "<w:tr>" + "".join(f"<w:tc>{word(i)}</w:tc>" for i in items) + "</w:tr>"
-    return (word("Rocket parts", "Rubrik1") + word("Fins", "Own") + word(TEXT + ". See the drawings.") + word("Sand the edge", extra=number)
+    return (word("Rocket parts", "Rubrik1") + word("Fins", "Own") + word(TEXT + ". See the ") + LINK + word("Sand the edge", extra=number)
             + word("Seal the grain", extra=number) + picture + word("Fin") + f"<w:tbl>{row('Part', 'Width')}{row('Fin', '40 mm')}</w:tbl>"
             + "<w:p><m:oMath><m:r><m:t>x</m:t></m:r></m:oMath></w:p>")
 
@@ -103,6 +107,7 @@ class Fixture(unittest.TestCase):
 
     def docx(self, body: str, name: str = "out.docx") -> str:
         spaces = ('xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" '
+                  'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
                   'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"')
         with zipfile.ZipFile(self.root / name, "w") as package:
             package.writestr("word/document.xml", f"<w:document {W} {spaces}><w:body>{body}</w:body></w:document>")
@@ -160,6 +165,23 @@ class CompareTests(Fixture):
             with self.subTest(name):
                 self.assertEqual(HTML.count(old), 1)
                 self.assertEqual(self.checks(self.write("out.html", HTML.replace(old, new))), expected)
+
+    def test_word_links_are_the_ones_a_reader_can_follow(self) -> None:
+        def field(*codes: str) -> str:
+            return "<w:p>" + "".join(f"<w:r><w:instrText>{c}</w:instrText></w:r>" for c in codes) + "</w:p>"
+        url = "https://example.org/fins"
+        cases = {
+            "hyperlink": (LINK, {url}),
+            "linked shape": ('<w:p><w:r><w:drawing><wp:inline><wp:docPr id="1" name="p"><a:hlinkClick r:id="r1"/></wp:docPr></wp:inline></w:drawing></w:r></w:p>', {url}),
+            "field in pieces": (field(" HYPERLINK ", '"https://example.', 'org/fins" '), {url}),
+            "simple field": (f"<w:p><w:fldSimple w:instr=' HYPERLINK \"{url}\" '/></w:p>", {url}),
+            "other field": (field(f' INCLUDEPICTURE "{url}" '), set()),
+            "linked picture": ('<w:p><w:r><w:drawing><a:blip r:link="r2"/></w:drawing></w:r></w:p>', set()),
+            "unused relationships": (word("Fins"), set()),
+        }
+        for name, (body, expected) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(compare.read(self.root / self.docx(body)).links, expected)
 
     def test_text_still_in_the_source_language(self) -> None:
         swedish = self.write("sv.html", HTML.replace('lang="en"', 'lang="sv"'))
@@ -259,6 +281,24 @@ class PdfSourceTests(Fixture):
         self.assertEqual(self.checks(out, source=source, pages=range(1, 2)), set())
         self.assertEqual(self.checks(out, source=source), {"lost-heading", "lost-text"})
         self.assertEqual(self.run_on(out, source=source, pages=range(1, 9))["outcome"], "indeterminate")
+
+    def test_a_table_counts_on_every_page_it_covers(self) -> None:
+        import pikepdf
+        from pikepdf import Array, Dictionary, Name
+
+        with pikepdf.open(self.root / self.pdf(), allow_overwriting_input=True) as pdf:
+            def cell(page) -> Dictionary:
+                return Dictionary(Type=Name.StructElem, S=Name.TD, K=Dictionary(Type=Name.MCR, Pg=page.obj, MCID=1))
+            row = Dictionary(Type=Name.StructElem, S=Name.TR, K=Array([cell(pdf.pages[0]), cell(pdf.pages[1])]))
+            pdf.Root.StructTreeRoot.K.append(pdf.make_indirect(Dictionary(Type=Name.StructElem, S=Name.Table, K=row)))
+            pdf.save(self.root / "source.pdf")
+
+        def tables(pages) -> tuple[int, int]:
+            counts = compare.read(self.root / "source.pdf", pages).counts
+            return counts["table"], counts["table-cell"]
+        self.assertEqual(tables(None), (2, 3))
+        self.assertEqual(tables(range(1, 2)), (2, 2))
+        self.assertEqual(tables(range(2, 3)), (1, 1))
 
     def test_a_source_without_tags_needs_a_person(self) -> None:
         source = self.pdf(tagged=False)
