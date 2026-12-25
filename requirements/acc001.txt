@@ -3,4 +3,4 @@
 # AEMS stays standard-library only.
 pikepdf==10.16.0
 playwright==1.63.0
-pypdf==6.17.0
+pypdf==7.2.0
