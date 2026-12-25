@@ -1,6 +1,7 @@
 """AES-ACC-001 browser checks: each test breaks one thing on a sound page."""
 
 import datetime as dt
+import functools
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.util
 from pathlib import Path
@@ -9,6 +10,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -45,8 +47,12 @@ class RenderTests(unittest.TestCase):
             "sound page": ("Rocket parts", "Rocket parts"),
             "contrast": (style, "p{color:#999}" + style, ("contrast", "floor")),
             "contrast through opacity": (style, "p{opacity:.45}" + style, ("contrast", "floor")),
+            "opacity on dark": (style, "p{background:#000;color:#fff;opacity:.5}a{color:#fff}" + style, ("contrast", "floor")),
+            "opacity on an outer box": ("<p>Every", '<p style="opacity:.5"><span style="background:#000;color:#fff">Cut.</span></p><p>Every', ("contrast", "floor")),
+            "opacity that stays readable": (style, "p{background:#000;color:#fff;opacity:.9}a{color:#fff}" + style),
             "no focus": ("outline:3px solid #005", "outline:none", ("focus-visible", "floor")),
             "trap": ("<button>Save</button>", "<button onkeydown=\"event.key==='Tab'&&event.preventDefault()\">Save</button>", ("keyboard-trap", "floor")),
+            "stop that Escape leaves": ("<button>Save</button>", "<button onkeydown=\"if(event.key==='Escape')this.out=1;event.key==='Tab'&&!this.out&&event.preventDefault()\">Save</button>"),
             "trap of two": ("</body>", TWO.replace("ESC", "0"), ("keyboard-trap", "floor")),
             "loop that Escape leaves": ("</body>", TWO.replace("ESC", "on=0")),
             "faint field": ("<button>Save", '<input aria-label="Part" value="Fin" style="color:#aaa;background:#fff"> <button>Save', ("contrast", "floor")),
@@ -75,6 +81,25 @@ class RenderTests(unittest.TestCase):
         report = self.scan(PAGE.replace("</style>", "main{background:linear-gradient(#fff,#eee)}</style>"))
         self.assertEqual(report["findings"], [])
         self.assertIn("judge the contrast", " ".join(report["still_needs_a_person"]["html"]))
+
+    def test_a_failed_check_leaves_nothing_open(self) -> None:
+        from playwright.sync_api import sync_playwright
+
+        with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
+            (Path(folder) / "p.html").write_text(PAGE, encoding="utf-8")
+            server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(render.QuietHandler, directory=folder))
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            browser = playwright.chromium.launch(channel="chrome")
+            try:
+                for name, target in (("missing.html", render.CONTRAST), ("p.html", "() => { throw new Error('broken check') }")):
+                    with self.subTest(name), mock.patch.object(render, "CONTRAST", target):
+                        with self.assertRaises(Exception):
+                            render.check_page(browser, f"http://127.0.0.1:{server.server_port}", name)
+                        self.assertEqual(browser.contexts, [])
+            finally:
+                browser.close()
+                server.shutdown()
+                server.server_close()
 
     def test_other_hosts_are_blocked(self) -> None:
         with ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler) as other:
