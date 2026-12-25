@@ -113,7 +113,9 @@ Run by hand, not in CI:
 
 - **Just-a-Geek-LLC `public/`** (5 pages, 1 PDF): no `floor` or `catalyst`
   failure. Comfort advice: 59 PDF links have no description, and some lines
-  run past about 90 characters.
+  run past about 90 characters. The links are only advice because this PDF
+  declares PDF/UA-2. In any other PDF a missing link description is a
+  `catalyst` failure.
 - **An older third-party PDF manual:** 402 of 425 figures have no text
   alternative and all 18 tables have no header cells. Both counts, and both
   link counts, were confirmed with a separate count of the PDF objects.

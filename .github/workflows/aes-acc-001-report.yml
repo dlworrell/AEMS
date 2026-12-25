@@ -40,3 +40,54 @@ jobs:
 
       - name: Prove the file and browser checks
         run: python3 -m unittest discover -s tests -p 'test_aes_acc_001*.py' -v
+
+  # Call the reusable workflow the way a governed repository does. A called
+  # workflow that fails also fails this one, so a failing "enforce" is proven
+  # by tests/test_aes_acc_001_workflow.py, which runs the same step.
+  distributed:
+    name: Distributed, ${{ matrix.mode }}, ${{ matrix.site }} site
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - site: violation
+            mode: report-only
+          - site: sound
+            mode: enforce
+    uses: ./.github/workflows/aes-acc-001-distributed.yml
+    with:
+      aems_ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      site: tests/fixtures/aes_acc_001/${{ matrix.site }}
+      mode: ${{ matrix.mode }}
+      evidence_name: self-test-${{ matrix.site }}
+
+  distributed-evidence:
+    name: Distributed evidence
+    needs: distributed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Check the uploaded outcomes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          check() {
+            # A re-run of only the failed jobs keeps artifacts of earlier attempts, so take the newest.
+            local artifact
+            artifact="$(gh api "repos/$REPO/actions/runs/$RUN/artifacts?per_page=100" \
+              --jq "[.artifacts[] | select(.name | startswith(\"self-test-$1-\"))] | max_by(.created_at) | .name // empty")"
+            test -n "$artifact"
+            gh run download "$RUN" --repo "$REPO" --name "$artifact" --dir "$1"
+            for name in files browser; do
+              test -s "$1/$name.md"
+              got="$(jq -r .outcome "$1/$name.json")"
+              echo "$1 $name: $got"
+              test "$got" = "$2"
+            done
+          }
+          check violation violation
+          check sound pass
