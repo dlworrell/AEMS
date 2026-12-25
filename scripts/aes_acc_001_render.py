@@ -65,6 +65,14 @@ window.__acc = (() => {
     return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   const opacity = (e) => { let o = 1; for (let n = e; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; };
+  // When <html> has no background, the browser paints the one on <body> behind the whole page
+  // instead, so the opacity of <body> does not fade it.
+  const fill = (n) => {
+    const root = document.documentElement, own = (e) => rgba(getComputedStyle(e).backgroundColor);
+    const moved = own(root)[3] === 0 && getComputedStyle(root).backgroundImage === 'none';
+    if (moved && n === document.body) return [0, 0, 0, 0];
+    return own(moved && n === root ? document.body : n);
+  };
   // The colours a reader sees: [text, background]. An element's opacity fades its text and its
   // background together, towards whatever is behind that element. Null when a person has to judge.
   const seen = (e, text) => {
@@ -72,7 +80,7 @@ window.__acc = (() => {
     for (let n = e; n; n = n.parentElement) {
       const s = getComputedStyle(n);
       if (s.backgroundImage !== 'none' || s.mixBlendMode !== 'normal' || s.filter !== 'none' || s.backdropFilter && s.backdropFilter !== 'none') return null;
-      const c = rgba(s.backgroundColor);
+      const c = fill(n);
       layers.unshift([c, Number(s.opacity)]);
       if (c[3] === 1 && opacity(n) === 1) break;
     }

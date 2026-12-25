@@ -73,11 +73,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.run_id }}
-          ATTEMPT: ${{ github.run_attempt }}
           REPO: ${{ github.repository }}
         run: |
           check() {
-            gh run download "$RUN" --repo "$REPO" --name "self-test-$1-$RUN-$ATTEMPT" --dir "$1"
+            # A re-run of only the failed jobs keeps artifacts of earlier attempts, so take the newest.
+            local artifact
+            artifact="$(gh api "repos/$REPO/actions/runs/$RUN/artifacts?per_page=100" \
+              --jq "[.artifacts[] | select(.name | startswith(\"self-test-$1-\"))] | max_by(.created_at) | .name // empty")"
+            test -n "$artifact"
+            gh run download "$RUN" --repo "$REPO" --name "$artifact" --dir "$1"
             for name in files browser; do
               test -s "$1/$name.md"
               got="$(jq -r .outcome "$1/$name.json")"
