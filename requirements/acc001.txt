@@ -1,0 +1,6 @@
+# Installed only by the AES-ACC-001 workflows (AEMS-ADR-004). pikepdf reads PDF
+# structure, pypdf reads PDF text, and Playwright drives Chrome. The rest of
+# AEMS stays standard-library only.
+pikepdf==10.16.0
+playwright==1.63.0
+pypdf==6.17.0
