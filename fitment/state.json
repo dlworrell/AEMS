@@ -41,6 +41,7 @@
     "dlworrell/AEMS:fitment/source:b7196d2b4a11d207d854ebbe60382799179c2444": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:adaebf723535",
     "dlworrell/AEMS:fitment/source:b9fb95973505659e0085f48f6d90b9e5552c1482": "success:fitment \u2192 main is the ADR-0013 promotion path:ac33b1b18d4e",
     "dlworrell/AEMS:fitment/source:bb167c80d96327d112a5f9173df5801d9fa4d1f3": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:0652642fc48c",
+    "dlworrell/AEMS:fitment/source:be24aef460ee7782656abad78d6d4208860dc9b3": "failure:Pull requests into main come from fitment, not dependabot/pip/requirements/pip-e5d276b1a6:3b7c9795571b",
     "dlworrell/AEMS:fitment/source:c1391c25ab31de7ad50c95a3b1b1d3ad64e938d9": "success:fitment \u2192 main is the ADR-0013 promotion path:8fbbe9272c3b",
     "dlworrell/AEMS:fitment/source:c2b629a3f0fcdd0e27524c34c2fc5e90d6f1183b": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:8609090e49a3",
     "dlworrell/AEMS:fitment/source:c2bdd03712e4f4d7a6901500b44ad1c81cab53d9": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:8609090e49a3",
