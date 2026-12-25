@@ -457,6 +457,27 @@ class PipelineBoardTests(unittest.TestCase):
                       "(dev-daily → fitment):", body)
         self.assertIn("Ring 0 gates passed; inspect hosted checks", body)
 
+    def test_main_builds_its_own_reader_with_the_documented_timeout(self):
+        # Fixes #243: every other test injects reader=, so this construction never ran.
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "fitment.json"
+            path.write_text(json.dumps({"schema": pb.CONFIG_SCHEMA, "repositories": [REPO]}))
+            environment = {"RING0_APP_TOKEN": "", "GITHUB_TOKEN": "synthetic"}
+            with patch.dict("os.environ", environment), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                with patch.object(pb, "GitHubClient", autospec=True, return_value=FakeGitHub()) as client:
+                    self.assertEqual(pb.main(["--config", str(path), "--dry-run"], now=NOW), 0)
+        client.assert_called_once_with("synthetic", agent="aems-pipeline-board", timeout=pb.REQUEST_TIMEOUT_SECONDS)
+        self.assertEqual(pb.REQUEST_TIMEOUT_SECONDS, 10)
+
+    def test_the_client_applies_its_timeout_to_the_socket(self):
+        # Fixes #243: the real client, with only the network call replaced.
+        with patch("urllib.request.urlopen", side_effect=TimeoutError("stopped")) as urlopen:
+            with self.assertRaises((pb.GitHubError, OSError)):
+                pb.GitHubClient(None, agent="test", timeout=pb.REQUEST_TIMEOUT_SECONDS).get(f"/repos/{REPO}")
+        self.assertTrue(urlopen.called)
+        for call in urlopen.call_args_list:
+            self.assertEqual(call.kwargs["timeout"], pb.REQUEST_TIMEOUT_SECONDS)
+
     def test_committed_config_loads(self):
         self.assertIn("dlworrell/AEMS", pb.load_repositories(pb.DEFAULT_CONFIG))
 
