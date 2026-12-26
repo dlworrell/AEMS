@@ -32,13 +32,26 @@ added, it:
   and that no other pull request ever changed the manifest;
 - for each entry in order, refuses unless the pull request is open, not a
   draft, on the listed base, at the approved head, `mergeable_state` is
-  `clean`, every check on the head passed, and it was not authored by
+  `clean` (or an [advisory review could not run](#advisory-reviews)), every check on the head passed, and it was not authored by
   `catylist-ring-0[bot]` (except the classes below); then merges it by merge
   commit with the approved head as the expected `sha`, and comments the
   approval on it;
 - stops at the first refusal, marking later entries `not-attempted`;
 - comments the results on the omnibus pull request and records them in
   `omnibus/<id>.json` on the `ring0/ledger` branch.
+
+## Advisory reviews
+
+Capy is a paid outside reviewer. No ruleset requires its `capy/review` status.
+When Capy can't run, for example because the account is out of credits, it posts
+`error`, and GitHub then reports the pull request as `unstable` instead of
+`clean`. The executor and the [pipeline board](pipeline-board.md) ignore that one
+case: state `error`, posted by `capy-ai[bot]`, with every other status and check
+passed.
+
+A Capy `failure`, which is the verdict of a review that ran, still holds the merge.
+So does any other status. The list is `ADVISORY_STATUSES` in
+`scripts/ring0_sweep.py`.
 
 ## After a refusal
 

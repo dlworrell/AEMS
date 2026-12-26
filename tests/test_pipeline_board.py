@@ -56,6 +56,7 @@ class FakeGitHub:
             pull(5, "main", "fitment", "2026-10-30T12:00:00Z", "r1")]
         self.posts, self.patches = [], []
         self.issues = []
+        self.statuses = []
 
     def get(self, path):
         if self.fail and self.fail in path:
@@ -77,6 +78,8 @@ class FakeGitHub:
             return {"mergeable_state": self.mergeable, "head": {"sha": HEAD}, "draft": False, **self.detail}
         if "/check-runs?" in path:
             return {"check_runs": self.checks}
+        if "/statuses?" in path:
+            return self.statuses
         raise AssertionError(path)
 
     def get_all(self, path, limit=1000):
@@ -281,6 +284,19 @@ class PipelineBoardTests(unittest.TestCase):
         self.assertIn("fitment held: open reviewer findings", pb.render([pb.inspect(gh, REPO, NOW)], NOW))
         hosted = FakeGitHub(mergeable="blocked")
         self.assertIn("inspect hosted checks, reviews", pb.render([pb.inspect(hosted, REPO, NOW)], NOW))
+
+    def test_an_advisory_review_that_could_not_run_is_not_a_problem(self):
+        promotion = [pull(10, "fitment", "dev-daily")]
+        for state, extra, ready in (("error", [], True), ("failure", [], False),
+                                    ("error", [check("Tests", app=1, conclusion="failure")], False)):
+            with self.subTest(state=state, extra=extra):
+                gh = FakeGitHub(mergeable="unstable", open_pulls=promotion,
+                                checks=[check("fitment/source"), check("fitment"), *extra])
+                gh.statuses = [{"context": "capy/review", "state": state, "creator": {"login": "capy-ai[bot]"}}]
+                body = pb.render([pb.inspect(gh, REPO, NOW)], NOW)
+                self.assertEqual("ready to merge; owner action (the advisory Capy review could not run)" in body,
+                                 ready)
+                self.assertEqual("inspect hosted checks" in body, not ready)
 
     def test_every_promotion_and_candidate_status_branch(self):
         # Fixes #196: each outcome of _promotion_status and _gate_reason, rendered exactly.
