@@ -663,7 +663,7 @@
     "dlworrell/repo_templates:fitment:b32754c909c841f57a664d0915dbaf565b122af8": "success:Ready for release:cf3bca06ea0f",
     "dlworrell/repo_templates:fitment:c8360219d879844fd20ef56ca79b08c913b66caa": "success:Ready for release:8d164debb5df",
     "dlworrell/repo_templates:fitment:deba50ffbc2ceb4425e98db15858f022af58df65": "failure:Not ready for release:4a9a094ac968",
-    "dlworrell/repo_templates:fitment:e27be634860a56f679a9e0f144198f49476d97c1": "failure:Not ready for release:28896d738331",
+    "dlworrell/repo_templates:fitment:e27be634860a56f679a9e0f144198f49476d97c1": "success:Ready for release:4b0711b2c40e",
     "dlworrell/repo_templates:fitment:e2b70f82063f1d9bd7f47c095ce6bea199109ccd": "success:Ready for release:a5d7d9f8ea85",
     "dlworrell/repo_templates:fitment:f6f3f1cb35f486bf3b68fe508582739e66401c79": "success:Ready for release:96ad59fbc833"
   },
