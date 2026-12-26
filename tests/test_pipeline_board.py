@@ -287,10 +287,11 @@ class PipelineBoardTests(unittest.TestCase):
 
     def test_an_advisory_review_that_could_not_run_is_not_a_problem(self):
         promotion = [pull(10, "fitment", "dev-daily")]
-        for state, extra, ready in (("error", [], True), ("failure", [], False),
-                                    ("error", [check("Tests", app=1, conclusion="failure")], False)):
-            with self.subTest(state=state, extra=extra):
-                gh = FakeGitHub(mergeable="unstable", open_pulls=promotion,
+        failing = check("Tests", app=1, conclusion="failure")
+        for merge, state, extra, ready in (("unstable", "error", [], True), ("unstable", "failure", [], False),
+                                           ("unstable", "error", [failing], False), ("blocked", "error", [], False)):
+            with self.subTest(merge=merge, state=state, extra=extra):
+                gh = FakeGitHub(mergeable=merge, open_pulls=promotion,
                                 checks=[check("fitment/source"), check("fitment"), *extra])
                 gh.statuses = [{"context": "capy/review", "state": state, "creator": {"login": "capy-ai[bot]"}}]
                 body = pb.render([pb.inspect(gh, REPO, NOW)], NOW)
