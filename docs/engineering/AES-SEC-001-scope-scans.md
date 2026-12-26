@@ -118,6 +118,15 @@ workflow pins its central scanner action separately to a verified source
 commit containing the implementation. No write token, `pull_request_target`,
 self-hosted runner, or human approval attestation is introduced.
 
+### Evidence upload (EVID-01)
+
+The reusable workflow uploads evidence only when the scope was resolved and the
+scan ran, whether it passed or failed. It uploads `report.json` and `report.md`
+from that scope's directory and nothing else. A failed strict scan therefore
+keeps its diagnostics and the job stays failed. If the scan never ran, there is
+no upload, so a missing artifact cannot hide the step that really failed.
+Callers get this when they move their pin to an AEMS commit that has it.
+
 ## Validation
 
 The tests execute the composite shell action, workflow identity/configuration

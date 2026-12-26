@@ -229,6 +229,37 @@ class ScopeTests(unittest.TestCase):
         (self.root/'link').symlink_to(self.scope,target_is_directory=True)
         with self.assertRaises(ValueError):coverage(self.root,{'scopes':[{'id':'link','path':'link'}]},[])
 
+    def test_coverage_takes_tracked_names_literally(self):
+        name='alpha/app/(docs)/[[...slug]]/page.tsx'
+        report=coverage(self.root,{'scopes':[{'id':'alpha','path':'alpha/'}]},[name])
+        self.assertEqual(report['ownership']['alpha'],[name])
+        for bad in ('/etc/passwd','alpha/../root.c',''):
+            with self.subTest(path=bad):
+                with self.assertRaises(ValueError):coverage(self.root,{},[bad])
+
+    def test_evidence_uploads_only_what_a_scan_that_ran_has_written(self):
+        # EVID-01: the guard must refuse a skipped or cancelled scan and an unresolved scope.
+        text=(ROOT/'.github/workflows/aes-sec-001-distributed.yml').read_text()
+        scan=text.split('- name: Run distributed AES-SEC-001 governance scan\n',1)[1]
+        self.assertTrue(scan.lstrip().startswith('id: scan\n'))
+        step=text.split('- name: Upload governance evidence\n',1)[1]
+        self.assertNotIn('always()',step)
+        condition=' '.join(step.split('if: >-\n',1)[1].split('uses:',1)[0].split())
+        expression=(condition.replace('!cancelled()','not cancelled').replace('&&','and').replace('||','or')
+            .replace('steps.scope.outcome','scope').replace('steps.scan.outcome','scan'))
+        self.assertRegex(expression,r"^[a-z =()']+$")
+        outcomes=('success','failure','cancelled','skipped','')
+        for cancelled in (False,True):
+            for scope in outcomes:
+                for result in outcomes:
+                    expected=not cancelled and scope=='success' and result in ('success','failure')
+                    with self.subTest(cancelled=cancelled,scope=scope,scan=result):
+                        self.assertEqual(eval(expression,{'__builtins__':{}},
+                            {'cancelled':cancelled,'scope':scope,'scan':result}),expected)
+        paths=step.split('path: |\n',1)[1].split('if-no-files-found:',1)[0].split()
+        base='${{'+'steps.scope.outputs.output'+'}}'
+        self.assertEqual(''.join(paths),base+'/report.json'+base+'/report.md')
+
     def test_composite_action_executes_scope_and_newline_exclusions_safely(self):
         self.adoption('alpha/')
         self.write('alpha/source.c','void f(){strcpy(d,s);}')

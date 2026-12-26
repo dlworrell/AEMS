@@ -26,7 +26,8 @@ from typing import Any, Protocol
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from ring0_sweep import FULL_NAME_PATTERN, Client, GitHubClient, GitHubError  # noqa: E402
+from ring0_sweep import (  # noqa: E402
+    FULL_NAME_PATTERN, Client, GitHubClient, GitHubError, commit_check_runs, only_unrun_advisory_statuses)
 
 DAILY = "dev-daily"
 FITMENT = "fitment"
@@ -43,6 +44,7 @@ CURRENT_BUDGET_SECONDS = 6 * 60
 HISTORY_BUDGET_SECONDS = 8 * 60
 REQUEST_TIMEOUT_SECONDS = 10
 RING0_APP_ID = 5474337
+PASSING_CONCLUSIONS = frozenset({"success", "neutral", "skipped"})
 COMMIT_SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -207,6 +209,10 @@ def _promotion_status(gh: Reader, repo: str, detail: dict[str, Any], *, candidat
     state = detail.get("mergeable_state")
     if state == "clean":
         return prefix + "ready to merge; owner action" + review
+    if state == "unstable" and only_unrun_advisory_statuses(gh, repo, sha) and all(
+            run.get("status") == "completed" and run.get("conclusion") in PASSING_CONCLUSIONS
+            for run in commit_check_runs(gh, repo, sha)):
+        return prefix + "ready to merge; owner action (the advisory Capy review could not run)" + review
     if state == "dirty":
         return prefix + "merge conflict; resolve it before promotion"
     if state == "behind":

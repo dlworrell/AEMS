@@ -6,6 +6,7 @@ repository:
   name: AEMS
   full_name: dlworrell/AEMS
   owner: dlworrell
+  class: control-plane
   role: project-management-and-enforcement-orchestrator
   ownership: project-owned
   lifecycle: active
@@ -22,6 +23,7 @@ documentation:
 
 governance:
   authority_repository: dlworrell/Catylist
+  inventory_revision: 1
   standards_repository: dlworrell/AES
   dependency_direction:
     upstream:
@@ -37,7 +39,7 @@ standards:
     - AES-DEV-001
     - AES-BLD-001
     - AES-SEC-001
-    - AES-SEC-002
+    - AES-SEC-003
 
 project_zero:
   state: CERTIFICATION

@@ -411,6 +411,47 @@ class ExecutorTests(unittest.TestCase):
             self.assertEqual(gh.puts, [], fragment)
             self.assertIn(fragment, run.outcomes[0].detail)
 
+    def test_an_advisory_review_that_could_not_run_does_not_hold_a_merge(self):
+        def status(state="error", context="capy/review", login="capy-ai[bot]"):
+            return {"context": context, "state": state, "creator": {"login": login}}
+        cases = (
+            ([status()], True),
+            ([status(), status("pending")], True),  # newest first: the older one is replaced
+            ([status(), status("success", "build", "someone")], True),
+            ([status("failure")], False),
+            ([status("pending"), status()], False),
+            ([status(login="someone")], False),
+            ([status(context="build")], False),
+            ([status(), status("failure", "build", "someone")], False),
+            ([], False),
+            ([status("success")], False),
+            ([status()] * 100, False),
+            (om.GitHubError(403, "forbidden"), False),
+        )
+        for statuses, merged in cases:
+            with self.subTest(statuses=str(statuses)[:120]):
+                routes = target_routes(first=pull(mergeable_state="unstable"))
+                routes[f"/repos/{TARGET}/commits/{HEAD_A}/statuses?per_page=100"] = statuses
+                gh = FakeGitHub(routes)
+                run = executor(gh)
+                run.run()
+                self.assertEqual(run.outcomes[0].status, "merged" if merged else "refused")
+                if not merged:
+                    self.assertIn("'unstable', not 'clean'", run.outcomes[0].detail)
+
+    def test_an_unrun_advisory_review_hides_no_other_problem(self):
+        advisory = [{"context": "capy/review", "state": "error", "creator": {"login": "capy-ai[bot]"}}]
+        for state, runs in (("blocked", GREEN), ("unstable", {"check_runs": [
+                {"name": "ci", "status": "completed", "conclusion": "failure"}]})):
+            with self.subTest(state=state):
+                routes = target_routes(first=pull(mergeable_state=state))
+                routes[f"/repos/{TARGET}/commits/{HEAD_A}/statuses?per_page=100"] = advisory
+                routes[f"/repos/{TARGET}/commits/{HEAD_A}/check-runs?per_page=100&page=1"] = runs
+                gh = FakeGitHub(routes)
+                run = executor(gh)
+                run.run()
+                self.assertEqual((run.outcomes[0].status, gh.puts), ("refused", []))
+
     def test_already_merged_at_approved_commit_counts_as_done(self):
         gh = FakeGitHub(target_routes(first=pull(state="closed", merged=True, merge_commit_sha="m" * 40)))
         run = executor(gh)

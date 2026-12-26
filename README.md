@@ -87,6 +87,9 @@ python3 scripts/aems_project_zero.py /path/to/repository \
   --output build/aems/project-zero
 ```
 
+[Project Zero assessment](docs/engineering/project-zero.md) explains the states,
+the supported manifest version, accepted deferrals and the report.
+
 Generate a deterministic inventory:
 
 ```sh
@@ -221,6 +224,8 @@ are not scanned by default.
 - `scripts/aems_repository_inventory.py`: deterministic repository inventory;
 - `scripts/aems_issue_graph.py`: typed dependency reporting and optional
   explicit GitHub issue application;
+- `scripts/catylist_conformance.py`: compares one repository with its Catylist
+  inventory entry ([guide](docs/engineering/catylist-conformance.md));
 - `scripts/aes_dev_001_scan.py`: single-checkout development evidence scanner;
 - `scripts/aes_dev_001_aggregate.py`: ecosystem development report runner;
 - `scripts/aes_sec_001_scan.py`: single-checkout native-code security scanner;

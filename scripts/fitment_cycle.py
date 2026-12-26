@@ -78,6 +78,10 @@ MAX_REVIEW_ATTEMPTS = 3  # failed model reviews of one fitment head before the c
 
 FINGERPRINT_PATTERN = re.compile(r"<!-- fitment:fp=([0-9a-f]{16}) -->")
 SHA_PATTERN = re.compile(r"[0-9a-f]{40}")
+# Catylist ADR-0023: every repository may carry the same copies of the agent skills. Catylist's
+# copies are reviewed there, so an identical copy elsewhere is not sent to the model again.
+SHARED_COPIES = ".agents/skills/"
+SHARED_COPIES_SOURCE = "dlworrell/Catylist"
 # A closing keyword followed by one issue reference or a list of them:
 # "Fixes #12", "Fixes: #12", "Fixes #12, #13 and #14", "closes #3, and #4".
 # Every number in the list closes, not only the first. A reference to another
@@ -443,6 +447,7 @@ class StateStore:
         self._dry_run = dry_run or client is None
         self._output_dir = output_dir
         self._sha: str | None = None
+        self._saved: str | None = None
 
     def load(self) -> dict[str, Any]:
         text = None
@@ -458,13 +463,22 @@ class StateStore:
         state.setdefault("schema", STATE_SCHEMA)
         state.setdefault("repos", {})
         state.setdefault("posted", {})
+        self._saved = self._text(state) if text else None
         return state
 
+    @staticmethod
+    def _text(state: dict[str, Any]) -> str:
+        return json.dumps(state, indent=2, sort_keys=True) + "\n"
+
     def save(self, state: dict[str, Any], now: dt.datetime) -> None:
-        text = json.dumps(state, indent=2, sort_keys=True) + "\n"
+        """Write the state if it changed. The cycle calls this several times in one run."""
+        text = self._text(state)
         self._output_dir.mkdir(parents=True, exist_ok=True)
         (self._output_dir / "fitment-state.json").write_text(text, encoding="utf-8")
+        if text == self._saved:
+            return
         if self._dry_run:
+            self._saved = text
             return
         import base64
 
@@ -477,7 +491,11 @@ class StateStore:
                                 "content": base64.b64encode(text.encode("utf-8")).decode("ascii")}
         if self._sha:
             body["sha"] = self._sha
-        self._client.put(f"/repos/{self._repository}/contents/{urllib.parse.quote(STATE_PATH)}", body)  # type: ignore[union-attr]
+        saved = self._client.put(  # type: ignore[union-attr]
+            f"/repos/{self._repository}/contents/{urllib.parse.quote(STATE_PATH)}", body)
+        # The next save in this run replaces the file written here, so it needs its blob SHA.
+        self._sha = ((saved or {}).get("content") or {}).get("sha") or self._sha
+        self._saved = text
 
 
 # ---------------------------------------------------------------------------
@@ -520,6 +538,9 @@ class Cycle:
                 continue
             try:
                 self.cycle_repository(repository)
+                # Save after each repository: a run stopped at the job's time limit must not
+                # lose the reviews it paid for (2026-12-26: they were repeated and filed twice).
+                self.store.save(self.state, self.now)
             except (GitHubError, FitmentError, RetentionError) as exc:
                 self.errors.append(f"{repository}: {exc}")
         self.store.save(self.state, self.now)
@@ -717,6 +738,8 @@ class Cycle:
         if not files:
             repo_state["reviewed"] = head
             return True, f"{head[:12]} has no unreviewed changes."
+        copies = self.reviewed_copies(repository, compare.get("files") or [])
+        reviewable = [f for f in files if f["path"] not in copies]
         messages = [((c.get("commit") or {}).get("message") or "").splitlines()[0] for c in compare.get("commits") or []]
         followups = self.fixed_files(repository, compare.get("commits") or [])
         changed = {f["path"] for f in files}
@@ -725,7 +748,10 @@ class Cycle:
         # so a source file whose tests or docs landed in another batch is not reported as untested
         # or undocumented (code-noodling #272-#274: three false major findings blocked a release).
         inventory = [{"path": f["path"], "status": f["status"]} for f in files]
-        batches = review_batches(files)
+        for entry in inventory:
+            if entry["path"] in copies:
+                entry["note"] = f"identical copy, already reviewed in {SHARED_COPIES_SOURCE}"
+        batches = review_batches(reviewable)
         try:
             for number, batch in enumerate(batches, start=1):
                 found, _ = self.reviewer.review({"repository": repository, "range": compare.get("html_url", ""),
@@ -749,11 +775,34 @@ class Cycle:
         repo_state["pending_followups"] = followups
         for key in ("review_error", "review_error_head", "review_attempts"):
             repo_state.pop(key, None)
+        self.store.save(self.state, self.now)
         self.file_findings(repository, head, compare.get("html_url", ""), findings, followups)
         for key in ("pending_findings", "pending_compare", "pending_followups"):
             repo_state.pop(key, None)
-        self.note(repository, "review", f"{head[:12]}: {len(files)} files, {len(findings)} findings")
+        self.note(repository, "review", f"{head[:12]}: {len(reviewable)} files, {len(findings)} findings"
+                  + (f", {len(copies)} shared copies not reviewed again" if copies else ""))
         return True, f"{head[:12]} reviewed: {len(findings)} findings."
+
+    def reviewed_copies(self, repository: str, files: list[dict[str, Any]]) -> set[str]:
+        """Added or changed skill copies whose content is identical to a commit reviewed in Catylist.
+
+        Any doubt means a normal review: an edited copy, a new path, no reviewed commit yet,
+        or a tree that cannot be read in full.
+        """
+        shared = {f["filename"]: f.get("sha") for f in files
+                  if f.get("filename", "").startswith(SHARED_COPIES) and f.get("status") in ("added", "modified")}
+        source = self.state["repos"].get(SHARED_COPIES_SOURCE, {}).get("reviewed")
+        if not shared or not source or repository == SHARED_COPIES_SOURCE:
+            return set()
+        try:
+            tree = self.gh.get(f"/repos/{SHARED_COPIES_SOURCE}/git/trees/{source}?recursive=1") or {}
+        except GitHubError as exc:
+            self.log(f"::notice::{repository}: shared copies are reviewed again: {exc}")
+            return set()
+        if tree.get("truncated"):
+            return set()
+        blobs = {(item.get("path"), item.get("sha")) for item in tree.get("tree") or [] if item.get("type") == "blob"}
+        return {path for path, sha in shared.items() if sha and (path, sha) in blobs}
 
     def fixed_files(self, repository: str, commits: list[dict[str, Any]]) -> dict[str, int]:
         """Each file changed by a commit that says ``Fixes #N`` for a ``fitment`` issue, mapped to N.

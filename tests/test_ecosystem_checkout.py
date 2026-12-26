@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import aes_dev_001_aggregate as dev_aggregate
+import aes_dev_001_scan as dev_scan
 import aes_sec_001_aggregate as sec_aggregate
 from github_checkout import (
     GITHUB_EXTRA_HEADER_KEY,
@@ -222,6 +223,23 @@ class GitHubCheckoutTests(unittest.TestCase):
                 )
                 self.assertIn("tests/test_ecosystem_checkout.py", workflow)
                 self.assertIn("scripts/github_checkout.py", workflow)
+
+
+class CopiedSkillsAreNotEvidenceTests(unittest.TestCase):
+    """Catylist ADR-0023 decision 4: `.agents/` is third-party content."""
+
+    def test_dev_scan_skips_agent_skills_and_still_reads_docs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skill = root / ".agents/skills/example/SKILL.md"
+            skill.parent.mkdir(parents=True)
+            skill.write_text("Describe failure modes and recovery.\n", encoding="utf-8")
+            self.assertEqual(dev_scan.iter_doc_files(root), [])
+
+            own = root / "docs/recovery.md"
+            own.parent.mkdir()
+            own.write_text("Describe failure modes and recovery.\n", encoding="utf-8")
+            self.assertEqual(dev_scan.iter_doc_files(root), [own])
 
 
 if __name__ == "__main__":

@@ -41,7 +41,9 @@ jobs:
   cycle:
     name: Fitment cycle
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # Below the 60 minutes that the App token lasts. State is saved after each
+    # repository, so a run that is stopped here continues at the next one.
+    timeout-minutes: 50
     environment: ring-0
 
     steps:
