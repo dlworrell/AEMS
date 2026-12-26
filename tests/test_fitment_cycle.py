@@ -634,6 +634,31 @@ class CycleTests(unittest.TestCase):
         self.assertEqual(len([p for p, _ in gh2.posts if p == f"/repos/{REPO}/issues"]), 1)
         self.assertNotIn("pending_findings", state["repos"][REPO])
 
+    def test_a_run_stopped_while_filing_keeps_the_paid_review(self):
+        # Regression, 2026-12-26: state was saved only at the end, so a run stopped at the job's
+        # time limit lost every review, and the next run paid for them and filed them again.
+        gh = FakeGitHub(routes(**{f"/repos/{REPO}/compare/main...{FIT}": promoted()}))
+        gh.post = mock.Mock(side_effect=KeyboardInterrupt)
+        with self.assertRaises(KeyboardInterrupt):
+            self.make(gh, reviewer([finding()])[0]).run()
+        saved = json.loads((Path(self.tmp.name) / "fitment-state.json").read_text())["repos"][REPO]
+        self.assertEqual(saved["reviewed"], FIT)
+        self.assertEqual(len(saved["pending_findings"]), 1)
+
+    def test_a_run_stopped_in_one_repository_keeps_the_ones_before_it(self):
+        other = "dlworrell/other"
+        gh = FakeGitHub(routes(**{f"/repos/{REPO}/compare/main...{FIT}": promoted(),
+                                  "/installation/repositories": {"repositories": [{"full_name": REPO},
+                                                                                  {"full_name": other}]}}))
+        cycle = self.make(gh, reviewer([finding()])[0])
+        cycle.config = fc.Config("dlworrell/AEMS", "m", "medium", (REPO, other))
+        one = cycle.cycle_repository
+        cycle.cycle_repository = lambda name: one(name) if name == REPO else (_ for _ in ()).throw(KeyboardInterrupt)
+        with self.assertRaises(KeyboardInterrupt):
+            cycle.run()
+        saved = json.loads((Path(self.tmp.name) / "fitment-state.json").read_text())["repos"][REPO]
+        self.assertEqual(saved, {"reviewed": FIT})
+
     def test_stored_findings_are_filed_after_fitment_moves(self):
         old = "1" * 40
         stored = finding(title="Stored finding from the old head")
@@ -942,6 +967,21 @@ class StateStoreTests(unittest.TestCase):
             fc.StateStore(gh, "dlworrell/AEMS", False, Path(tmp)).save({"repos": {}, "posted": {}}, NOW)
         self.assertEqual(gh.posts, [])
         self.assertEqual(len(gh.puts), 1)
+
+    def test_a_run_can_save_several_times_and_skips_an_unchanged_state(self):
+        gh = FakeGitHub({"/repos/dlworrell/AEMS/git/ref/heads/ring0/ledger": {"object": {"sha": MAIN}}})
+        gh.put = lambda path, body: (gh.puts.append((path, body)),
+                                     {"content": {"sha": f"blob{len(gh.puts)}"}})[1]
+        state = {"repos": {}, "posted": {}}
+        with tempfile.TemporaryDirectory() as tmp:
+            store = fc.StateStore(gh, "dlworrell/AEMS", False, Path(tmp))
+            store.save(state, NOW)
+            store.save(state, NOW)
+            self.assertEqual(len(gh.puts), 1)
+            state["repos"][REPO] = {"reviewed": FIT}
+            store.save(state, NOW)
+        # The second write names the blob from the first, or GitHub would refuse it.
+        self.assertEqual([body.get("sha") for _, body in gh.puts], [None, "blob1"])
 
 
 if __name__ == "__main__":
