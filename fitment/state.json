@@ -41,6 +41,7 @@
     "dlworrell/AEMS:fitment/source:b315f87a7fab295465eff9d9441fe88c1943f411": "success:fitment \u2192 main is the ADR-0013 promotion path:87b0777b9637",
     "dlworrell/AEMS:fitment/source:b37d31c32064151c953df12f7434a963f909230a": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:a39f75589667",
     "dlworrell/AEMS:fitment/source:b7196d2b4a11d207d854ebbe60382799179c2444": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:adaebf723535",
+    "dlworrell/AEMS:fitment/source:b721e58357a62c9ef7a3f993dae9f08cc00a952a": "success:fitment \u2192 main is the ADR-0013 promotion path:4e8ef8647490",
     "dlworrell/AEMS:fitment/source:b9fb95973505659e0085f48f6d90b9e5552c1482": "success:fitment \u2192 main is the ADR-0013 promotion path:ac33b1b18d4e",
     "dlworrell/AEMS:fitment/source:bac331828b7756ff573024ee077c648aca86c561": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:ec1382c40bac",
     "dlworrell/AEMS:fitment/source:bb167c80d96327d112a5f9173df5801d9fa4d1f3": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:0652642fc48c",
@@ -97,6 +98,7 @@
     "dlworrell/AEMS:fitment:a22b39f9c5ee5920888a6711088bb812f3c830b8": "success:Ready for release:38d64d793b16",
     "dlworrell/AEMS:fitment:a41ddbd4118336076193cd40fa7e615c71a9e70a": "success:Ready for release:f5fd0926640b",
     "dlworrell/AEMS:fitment:b315f87a7fab295465eff9d9441fe88c1943f411": "success:Ready for release:8672484b67f2",
+    "dlworrell/AEMS:fitment:b721e58357a62c9ef7a3f993dae9f08cc00a952a": "success:Ready for release:a4ce8ed6afc6",
     "dlworrell/AEMS:fitment:b9fb95973505659e0085f48f6d90b9e5552c1482": "success:Ready for release:b4c1ab05e745",
     "dlworrell/AEMS:fitment:c1391c25ab31de7ad50c95a3b1b1d3ad64e938d9": "failure:Not ready for release:51fc277db77c",
     "dlworrell/AEMS:fitment:c365887ef64877813971e333436d7996ddb8d9e3": "success:Ready for release:8325f2bf4193",
@@ -116,6 +118,7 @@
     "dlworrell/AES:fitment/source:504a120c3b1d4b1057a2e8772627e1726f03f889": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:9b7550797af6",
     "dlworrell/AES:fitment/source:585eff485ed4f0a3010085090cd7775d76dcfcba": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:fa5a23d65d6e",
     "dlworrell/AES:fitment/source:59112e9f91abaa921175c14d09ff259207523e39": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:1964c332e9d7",
+    "dlworrell/AES:fitment/source:804876b5074e66473bf4b5202b8cc94738a7f1ac": "success:fitment \u2192 main is the ADR-0013 promotion path:e657610cdb7c",
     "dlworrell/AES:fitment/source:9181a3450c7e9c10e3ba044bc855752ae86090cc": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:c541e2f28201",
     "dlworrell/AES:fitment/source:92431e67b04fc85c646cd8433b148dbe75e00be5": "success:fitment \u2192 main is the ADR-0013 promotion path:f0a08bd79c1a",
     "dlworrell/AES:fitment/source:93e02acb8e8c770425fa2f1a5b6a65640523c61b": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:9adb1acaa4c2",
@@ -133,6 +136,7 @@
     "dlworrell/AES:fitment:2919ac4b5ec9885e92147098440736e8d351f38d": "success:Ready for release:32382227dba8",
     "dlworrell/AES:fitment:3f62efc3d8bd31ecf7c00ad23a81468e9b351103": "failure:Not ready for release:fd6137648690",
     "dlworrell/AES:fitment:448262a37fc1d87752dfe2a481fa51523bbaef3b": "success:Ready for release:a1217824c1b5",
+    "dlworrell/AES:fitment:804876b5074e66473bf4b5202b8cc94738a7f1ac": "success:Ready for release:7d359cace0f2",
     "dlworrell/AES:fitment:92431e67b04fc85c646cd8433b148dbe75e00be5": "success:Ready for release:815de363b9c3",
     "dlworrell/AES:fitment:9621195801aace56fab186c1affba9ca7a7e928e": "failure:Not ready for release:b7a67d026cbc",
     "dlworrell/AES:fitment:9b4625a3ea7ae34b24893e4831d3d8fc2f70429e": "failure:Not ready for release:d652be0eec14",
@@ -214,6 +218,7 @@
     "dlworrell/Just-a-Geek-LLC:fitment/source:318a476eaaeff05c335cde98002aa9a29d593260": "success:fitment \u2192 main is the ADR-0013 promotion path:2f2d2952d11e",
     "dlworrell/Just-a-Geek-LLC:fitment/source:36c3407d4eead976f565bfdb982b58c35432fd91": "success:fitment \u2192 main is the ADR-0013 promotion path:2f2d2952d11e",
     "dlworrell/Just-a-Geek-LLC:fitment/source:4ddf6274277dca3420894a2153417c8f55280375": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:c2665d895b22",
+    "dlworrell/Just-a-Geek-LLC:fitment/source:5907c540a14f7566f7d0a7f2f7700c00f38bcfba": "success:fitment \u2192 main is the ADR-0013 promotion path:eb079913243d",
     "dlworrell/Just-a-Geek-LLC:fitment/source:63a44b2172715fef894b7c1675ef03adbbd19755": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:2cb2f1c2bd23",
     "dlworrell/Just-a-Geek-LLC:fitment/source:68091801723d15004dc9505b46a2b3d2b55f6302": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:0d94e967328f",
     "dlworrell/Just-a-Geek-LLC:fitment/source:6ab9d7eadf3f21112362805e6c4975675ef0eb91": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:a3787d2e1753",
@@ -229,6 +234,7 @@
     "dlworrell/Just-a-Geek-LLC:fitment:318a476eaaeff05c335cde98002aa9a29d593260": "success:Ready for release:9b4bf2a9ec51",
     "dlworrell/Just-a-Geek-LLC:fitment:36c3407d4eead976f565bfdb982b58c35432fd91": "success:Ready for release:3c6a12b7edd5",
     "dlworrell/Just-a-Geek-LLC:fitment:398afe8594d87e8cd0004d2e602a94d92f2e216a": "failure:Not ready for release:2ef821f49f30",
+    "dlworrell/Just-a-Geek-LLC:fitment:5907c540a14f7566f7d0a7f2f7700c00f38bcfba": "success:Ready for release:da0e2297f9eb",
     "dlworrell/Just-a-Geek-LLC:fitment:75f590893eeb50f091525d4dfacc4b3eff8b6be4": "failure:Not ready for release:75f8ce9a1a85",
     "dlworrell/Just-a-Geek-LLC:fitment:776ada1d95387b9da299d21c2e27062b936a3b01": "success:Ready for release:a577206940b7",
     "dlworrell/Just-a-Geek-LLC:fitment:a736c7c164d2cc03f07396cfcdd998509d6d12a1": "success:Ready for release:38ecdfbbd3ca",
@@ -240,6 +246,7 @@
     "dlworrell/P0:fitment/source:233128edbf66e10f6e5ae1a0df46de4903c95457": "success:fitment \u2192 main is the ADR-0013 promotion path:5694e364e6b3",
     "dlworrell/P0:fitment/source:434fa0cf3c89541ffa4d144c07d6663342c41650": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:819393bfdbdd",
     "dlworrell/P0:fitment/source:79bde8eeb248057f02e049d42c126da52a0d70d3": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:809f0f56c614",
+    "dlworrell/P0:fitment/source:a87e00f68b272f5bcdab745c21385bcf7b557ac0": "success:fitment \u2192 main is the ADR-0013 promotion path:427dede219bb",
     "dlworrell/P0:fitment/source:ab56d2949aa4e2e5b8d652d4895796476997690e": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:4fe47c9daebd",
     "dlworrell/P0:fitment/source:c0fea3068f9c0b14ba985a05cd1bb028259458c2": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:76f2ce4fcf86",
     "dlworrell/P0:fitment/source:d9329bed081b523020528d52de41548fed582cb3": "success:fitment \u2192 main is the ADR-0013 promotion path:2f2d2952d11e",
@@ -250,6 +257,7 @@
     "dlworrell/P0:fitment:0ac8e6f0f1c589f9d739b0a4e3a4181568db36f7": "success:Ready for release:73829f5cc03e",
     "dlworrell/P0:fitment:233128edbf66e10f6e5ae1a0df46de4903c95457": "success:Ready for release:d5a7075bdffa",
     "dlworrell/P0:fitment:4f3d5c962cc9cc3c7d5ed4910b3f3023f79eb7de": "success:Ready for release:ccc6aa550a56",
+    "dlworrell/P0:fitment:a87e00f68b272f5bcdab745c21385bcf7b557ac0": "success:Ready for release:9ff731f4b853",
     "dlworrell/P0:fitment:d9329bed081b523020528d52de41548fed582cb3": "success:Ready for release:1fde3342dbd6",
     "dlworrell/P0:fitment:daff6650ccda8730cad25e7aa8894c64aaf8c053": "success:Ready for release:e27462e3e0e4",
     "dlworrell/P0:fitment:e071884593956632cfa453f7fea84cdfc4a023f7": "failure:Not ready for release:3cc48dc23284",
@@ -301,6 +309,7 @@
     "dlworrell/atarix:fitment/source:961bd3f6d626faa1dc497aec63a25ee49000a9bf": "success:fitment \u2192 main is the ADR-0013 promotion path:25ec2fee61b7",
     "dlworrell/atarix:fitment/source:9f6c65ae406a26de37327ef1080c7eae84ba0953": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:cb2908224f9a",
     "dlworrell/atarix:fitment/source:a73f71f2a0ea236992d480dd0310e0c79a24b17c": "success:fitment \u2192 main is the ADR-0013 promotion path:a7d35b79170a",
+    "dlworrell/atarix:fitment/source:ad2950a026183625f98ec60e279006c97bfc202b": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:dabeda907d91",
     "dlworrell/atarix:fitment/source:afb930800bc63b216df862f7bcb981033877377c": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:f32f106b7ed9",
     "dlworrell/atarix:fitment/source:bcc5e07e963a023c9454c65308f4097cad4d44f9": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:c5a5fb06521f",
     "dlworrell/atarix:fitment/source:c114d5baf56db06fb349f08f70283ec98f05f4f3": "success:fitment \u2192 main is the ADR-0013 promotion path:ef2936af32a1",
@@ -342,6 +351,7 @@
     "dlworrell/code-noodling:fitment/source:141a011b9c97780c6573ab4df9185070be18c72b": "success:fitment \u2192 main is the ADR-0013 promotion path:69d1a4862c67",
     "dlworrell/code-noodling:fitment/source:1b489348f73f238b76e718fb02d7e29a18147c01": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:8055e2da585f",
     "dlworrell/code-noodling:fitment/source:1bac1ee2f03c1bd14bccd57060750bdbc54765ed": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:4182ef3274a8",
+    "dlworrell/code-noodling:fitment/source:1bb647594355b3926fb39a49bd1fb967c596ff3a": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:3a93b4479756",
     "dlworrell/code-noodling:fitment/source:1d5dbd9a3986ec40cdf5e6e424e45d39b8d5221b": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:5340cfb7bd9e",
     "dlworrell/code-noodling:fitment/source:1e76e69be24c57bcc0068ed04da80a2bc94e9a66": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:a613d1f718fe",
     "dlworrell/code-noodling:fitment/source:1fe3d0a0edfadfd708e18097b9100d0da45c3db0": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:426426125524",
@@ -573,6 +583,7 @@
     "dlworrell/repo_templates:fitment/source:a5e2130ffa8abe9c7c7ea68cec15e0914215ede7": "success:fitment \u2192 main is the ADR-0013 promotion path:0639ff0d888c",
     "dlworrell/repo_templates:fitment/source:a6224cc93d2fdc116ac9e1de14d2398fb986b473": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:818e0086352a",
     "dlworrell/repo_templates:fitment/source:b589b165795e1b4872e8fa67c856fac6fcd163f7": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:9b7550797af6",
+    "dlworrell/repo_templates:fitment/source:c7a638ef675941fb0666621a4412a9d7693f1180": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:0d869abd93bd",
     "dlworrell/repo_templates:fitment/source:d774c18e7b16c5d38500a54f067296a1bbc37ea5": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:0f950faab644",
     "dlworrell/repo_templates:fitment/source:d7ed68f6cf22c3654c8e8e11d6bab11b243f5240": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:819393bfdbdd",
     "dlworrell/repo_templates:fitment/source:deba50ffbc2ceb4425e98db15858f022af58df65": "success:fitment \u2192 main is the ADR-0013 promotion path:427dede219bb",
@@ -588,13 +599,29 @@
   },
   "repos": {
     "dlworrell/AEMS": {
-      "reviewed": "682dcbd20243302171dbb54b5dd8a4a598b40e36"
+      "reviewed": "b721e58357a62c9ef7a3f993dae9f08cc00a952a"
     },
     "dlworrell/AES": {
-      "reviewed": "2919ac4b5ec9885e92147098440736e8d351f38d"
+      "reviewed": "804876b5074e66473bf4b5202b8cc94738a7f1ac"
     },
     "dlworrell/Catylist": {
-      "reviewed": "1ed1ae21387a2ddbf07a8f6023b7846697636865"
+      "pending_compare": "https://github.com/dlworrell/Catylist/compare/1ed1ae21387a2ddbf07a8f6023b7846697636865...99e48949de339edd64adad8c0e7599a34dfd89b3",
+      "pending_findings": [
+        {
+          "detail": "The new revision entry reads \"- 2026-12-24: Amended by [ADR-0021](...) ([Catylist #100](...))\". ADR-0021's own revision history, visible as context in this range, says \"- 2026-12-23: Accepted by the owner's merge of the pull request that adds it.\" An ADR that took effect on 2026-12-23 cannot have amended ADR-0020 a day later, so one of the two dates appears to be wrong. Readers who follow the amendment trail get conflicting dates.",
+          "file": "docs/adr/ADR-0020-passkey-signed-omnibus-approval.md",
+          "kind": "documentation",
+          "remedy": "Check when Catylist #100 was merged. Then make the ADR-0020 amendment date and the ADR-0021 acceptance date agree, or explain in one of the entries why they differ.",
+          "severity": "minor",
+          "title": "Amendment date may not match ADR-0021's acceptance date"
+        }
+      ],
+      "pending_followups": {
+        "docs/adr/ADR-0016-owner-approved-omnibus-merges.md": 101,
+        "docs/adr/ADR-0020-passkey-signed-omnibus-approval.md": 103,
+        "docs/adr/ADR-0021-authenticator-code-omnibus-approval.md": 102
+      },
+      "reviewed": "99e48949de339edd64adad8c0e7599a34dfd89b3"
     },
     "dlworrell/EWT": {
       "reviewed": "ba3f7dcb631b8252bdcbadb51e91b08f0119684d"
@@ -603,10 +630,10 @@
       "reviewed": "cb1d6f6452c6bff2b34ba926c031b876e170465b"
     },
     "dlworrell/Just-a-Geek-LLC": {
-      "reviewed": "398afe8594d87e8cd0004d2e602a94d92f2e216a"
+      "reviewed": "5907c540a14f7566f7d0a7f2f7700c00f38bcfba"
     },
     "dlworrell/P0": {
-      "reviewed": "0ac8e6f0f1c589f9d739b0a4e3a4181568db36f7"
+      "reviewed": "a87e00f68b272f5bcdab745c21385bcf7b557ac0"
     },
     "dlworrell/Rocket_demo": {
       "reviewed": "12361ab4719dc4c8c9bd8b7a408f093bd99fbd62"
