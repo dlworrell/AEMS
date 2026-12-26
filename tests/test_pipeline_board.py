@@ -56,6 +56,7 @@ class FakeGitHub:
             pull(5, "main", "fitment", "2026-10-30T12:00:00Z", "r1")]
         self.posts, self.patches = [], []
         self.issues = []
+        self.security = []
         self.statuses = []
 
     def get(self, path):
@@ -95,6 +96,8 @@ class FakeGitHub:
             return self.candidates
         if "/releases" in path:
             return [{"tag_name": "v1.0.0"}]
+        if f"labels={pb.SECURITY_LABEL}&" in path:
+            return self.security
         if "/issues?" in path:
             return self.issues
         raise AssertionError(path)
@@ -453,6 +456,13 @@ class PipelineBoardTests(unittest.TestCase):
                     self.assertIn("Recent history incomplete", body)
                     self.assertIn(f"- {REPO}: unreadable (", body)
                     self.assertNotIn("Nothing reached main recently", body)
+
+    def test_waiting_security_alerts_need_the_owner(self):
+        gh = FakeGitHub()
+        self.assertNotIn("security alerts", pb.render([pb.inspect(gh, REPO, NOW)], NOW))
+        gh.security = [{"number": 11, "pull_request": {}}, {"number": 12}]
+        needs = pb.render([pb.inspect(gh, REPO, NOW)], NOW).split("## Stages")[0]
+        self.assertIn(f"security alerts waiting for a decision: [#12](https://github.com/{REPO}/issues/12)", needs)
 
     def test_unreadable_repository_and_remaining_needs_lines(self):
         # Fixes #148.
