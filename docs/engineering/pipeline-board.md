@@ -19,7 +19,9 @@ The board is the open AEMS issue titled **Pipeline board**, labelled `pipeline-b
   exact-SHA Ring 0 check state, fitment review evidence where available, and the
   next action. A check with the same name from another app is not counted.
   GitHub's merge state determines whether to route the owner to hosted checks,
-  review requirements, or merging after Ring 0 passes. Also listed:
+  review requirements, or merging after Ring 0 passes. An
+  [advisory review that could not run](omnibus-merge.md#advisory-reviews) does not
+  count against a pull request. Also listed:
   - repositories whose `fitment` branch is ahead of the default branch but which have no release candidate open yet;
   - pull requests that target the default branch directly, skipping the flow. Examples are Dependabot security updates and bot-opened pull requests. Route these through `dev-daily`, or close them.
 - **Stages.** One row per repository in `config/fitment.json`, with:

@@ -41,6 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from ring0_sweep import (  # noqa: E402  (shared GitHub I/O)
     commit_check_runs,
+    only_unrun_advisory_statuses,
     APP_SLUG,
     FULL_NAME_PATTERN,
     LEDGER_BRANCH,
@@ -451,7 +452,10 @@ class Executor:
         if pull.get("mergeable") is not True:
             return Outcome(entry, "refused", "GitHub reports it is not mergeable (conflict, or not yet computed)")
         state = pull.get("mergeable_state")
-        if state != "clean":
+        # "unstable" is mergeable with a check that is not required and has not passed. Check runs are
+        # tested below; a commit status is accepted only from an advisory review that could not run.
+        if state != "clean" and not (
+                state == "unstable" and only_unrun_advisory_statuses(self.gh, entry.repository, head)):
             return Outcome(entry, "refused", f"merge state is {state!r}, not 'clean' (a required check, review "
                                              "or rule is unmet, or the branch is behind)")
         runs = commit_check_runs(self.gh, entry.repository, head)
