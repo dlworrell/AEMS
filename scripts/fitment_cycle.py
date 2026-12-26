@@ -447,6 +447,7 @@ class StateStore:
         self._dry_run = dry_run or client is None
         self._output_dir = output_dir
         self._sha: str | None = None
+        self._saved: str | None = None
 
     def load(self) -> dict[str, Any]:
         text = None
@@ -462,13 +463,22 @@ class StateStore:
         state.setdefault("schema", STATE_SCHEMA)
         state.setdefault("repos", {})
         state.setdefault("posted", {})
+        self._saved = self._text(state) if text else None
         return state
 
+    @staticmethod
+    def _text(state: dict[str, Any]) -> str:
+        return json.dumps(state, indent=2, sort_keys=True) + "\n"
+
     def save(self, state: dict[str, Any], now: dt.datetime) -> None:
-        text = json.dumps(state, indent=2, sort_keys=True) + "\n"
+        """Write the state if it changed. The cycle calls this several times in one run."""
+        text = self._text(state)
         self._output_dir.mkdir(parents=True, exist_ok=True)
         (self._output_dir / "fitment-state.json").write_text(text, encoding="utf-8")
+        if text == self._saved:
+            return
         if self._dry_run:
+            self._saved = text
             return
         import base64
 
@@ -481,7 +491,11 @@ class StateStore:
                                 "content": base64.b64encode(text.encode("utf-8")).decode("ascii")}
         if self._sha:
             body["sha"] = self._sha
-        self._client.put(f"/repos/{self._repository}/contents/{urllib.parse.quote(STATE_PATH)}", body)  # type: ignore[union-attr]
+        saved = self._client.put(  # type: ignore[union-attr]
+            f"/repos/{self._repository}/contents/{urllib.parse.quote(STATE_PATH)}", body)
+        # The next save in this run replaces the file written here, so it needs its blob SHA.
+        self._sha = ((saved or {}).get("content") or {}).get("sha") or self._sha
+        self._saved = text
 
 
 # ---------------------------------------------------------------------------
@@ -524,6 +538,9 @@ class Cycle:
                 continue
             try:
                 self.cycle_repository(repository)
+                # Save after each repository: a run stopped at the job's time limit must not
+                # lose the reviews it paid for (2026-12-26: they were repeated and filed twice).
+                self.store.save(self.state, self.now)
             except (GitHubError, FitmentError, RetentionError) as exc:
                 self.errors.append(f"{repository}: {exc}")
         self.store.save(self.state, self.now)
@@ -758,6 +775,7 @@ class Cycle:
         repo_state["pending_followups"] = followups
         for key in ("review_error", "review_error_head", "review_attempts"):
             repo_state.pop(key, None)
+        self.store.save(self.state, self.now)
         self.file_findings(repository, head, compare.get("html_url", ""), findings, followups)
         for key in ("pending_findings", "pending_compare", "pending_followups"):
             repo_state.pop(key, None)

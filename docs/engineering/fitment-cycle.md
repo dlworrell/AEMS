@@ -136,6 +136,9 @@ reviewed with everything else.
 - **Pause:** disable the workflow in the Actions tab.
 - **State:** `fitment/state.json` on AEMS's `ring0/ledger` branch records the
   last reviewed `fitment` head per repository and the checks already posted.
+  It is saved after each paid review and after each repository, so a run that
+  reaches the job's 50-minute limit loses at most the review in progress, and
+  the next run continues from there.
   Deleting a repository's entry makes the next cycle review from `main` again.
 - **Review retry limit:** a paid review of one `fitment` head is attempted at
   most `MAX_REVIEW_ATTEMPTS` (3) times. After that the `fitment` gate keeps
