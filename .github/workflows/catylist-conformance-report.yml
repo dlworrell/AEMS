@@ -1,0 +1,23 @@
+name: Catylist Conformance Report
+
+# AEMS's own caller of the reusable check. Report-only (Catylist ADR-0007
+# section 2.5).
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - dev-daily
+      - fitment
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  conformance:
+    uses: ./.github/workflows/catylist-conformance-distributed.yml
+    with:
+      aems_ref: ${{ github.sha }}

@@ -24,6 +24,14 @@ PROJECT_ZERO_STATES = (
     "ENGINEERING_READY",
 )
 
+# AES-003 versioning: a reader refuses a major version it does not support.
+SUPPORTED_MANIFEST_MAJOR = 1
+
+# States whose requirements an accepted deferral can cover (AES-002). The
+# manifest itself and the owner's certification cannot be deferred, and a
+# VALIDATION finding is a mistake in the manifest, not unfinished work.
+DEFERRABLE_STATES = ("INVENTORY", "METADATA", "CLASSIFICATION", "AUTOMATION")
+
 KNOWN_MODULES = {
     "build-parity",
     "inventory",
@@ -123,6 +131,7 @@ class ProjectZeroAssessment:
     findings: list[ProjectZeroFinding] = field(default_factory=list)
     issue_graph: IssueGraph = field(default_factory=IssueGraph)
     modules_run: list[str] = field(default_factory=list)
+    deferred: list[dict[str, str]] = field(default_factory=list)
 
     @property
     def engineering_ready(self) -> bool:
@@ -156,6 +165,7 @@ class ProjectZeroAssessment:
             },
             "states": [result.to_dict() for result in self.state_results],
             "findings": [finding.to_dict() for finding in self.findings],
+            "deferred": self.deferred,
             "next_actions": self.issue_graph.to_dict(),
         }
 
@@ -204,6 +214,14 @@ class ProjectZeroAssessment:
                 )
         else:
             lines.append("No Project Zero blockers were detected.")
+
+        if self.deferred:
+            lines.extend(["", "## Accepted deferrals", ""])
+            for entry in self.deferred:
+                lines.append(
+                    f"- `{entry['deferral']}` covers `{entry['finding']}` "
+                    f"({entry['requirement']})."
+                )
 
         lines.extend(["", "## Safe next-action order", ""])
         levels = self.issue_graph.execution_levels()
@@ -316,10 +334,46 @@ def _safe_relative_path(value: Any) -> bool:
     return not path.is_absolute() and ".." not in path.parts
 
 
+def _supported_version(manifest: dict[str, Any]) -> bool:
+    """Whether AEMS can read this manifest. A missing version is a METADATA gap."""
+
+    version = _lookup(manifest, CORE_FIELDS["manifest-version"])
+    if version is None:
+        return True
+    match = re.fullmatch(r"(\d+)(?:\.\d+){0,2}", str(version), re.ASCII)
+    return match is not None and int(match[1]) == SUPPORTED_MANIFEST_MAJOR
+
+
+def _apply_deferrals(
+    findings: list[ProjectZeroFinding], deferrals: dict[str, str]
+) -> tuple[list[ProjectZeroFinding], list[dict[str, str]]]:
+    """Split ``findings`` into those that still block and those deferred."""
+
+    remaining: list[ProjectZeroFinding] = []
+    deferred: list[dict[str, str]] = []
+    for finding in findings:
+        deferral = deferrals.get(finding.requirement)
+        if deferral is None or finding.state not in DEFERRABLE_STATES:
+            remaining.append(finding)
+            continue
+        deferred.append(
+            {
+                "deferral": deferral,
+                "finding": finding.identifier,
+                "requirement": finding.requirement,
+                "state": finding.state,
+            }
+        )
+    return remaining, deferred
+
+
 def _certification_findings(
     root: Path, manifest: dict[str, Any]
-) -> list[ProjectZeroFinding]:
+) -> tuple[list[ProjectZeroFinding], dict[str, str]]:
+    """Return certification findings, and complete deferrals by requirement."""
+
     findings: list[ProjectZeroFinding] = []
+    deferrals: dict[str, str] = {}
     raw_deferrals = _lookup(
         manifest,
         (
@@ -404,6 +458,8 @@ def _certification_findings(
                         ),
                     )
                 )
+            else:
+                deferrals.setdefault(str(raw["requirement"]).strip(), identifier)
     certification = _lookup(manifest, ("project_zero.certification",))
     if not isinstance(certification, dict):
         certification = {}
@@ -440,7 +496,7 @@ def _certification_findings(
                 evidence=str(decision_path) if decision_path else None,
             )
         )
-    return findings
+    return findings, deferrals
 
 
 def _state_result(
@@ -507,6 +563,7 @@ def assess_project_zero(
     manifest_file = _manifest_path(root, manifest_path)
     manifest: dict[str, Any] = {}
     parsed_manifest = False
+    deferred: list[dict[str, str]] = []
 
     if manifest_file is None or not manifest_file.is_file():
         findings.append(
@@ -527,8 +584,29 @@ def assess_project_zero(
             loaded = load_structured(manifest_file)
             if not isinstance(loaded, dict):
                 raise StructuredDataError("manifest root must be a mapping")
-            manifest = loaded
-            parsed_manifest = True
+            if _supported_version(loaded):
+                manifest = loaded
+                parsed_manifest = True
+            else:
+                findings.append(
+                    ProjectZeroFinding(
+                        identifier=_finding_id(
+                            "UNINITIALIZED", "supported-manifest-version"
+                        ),
+                        state="UNINITIALIZED",
+                        severity="high",
+                        title="Manifest version is not supported",
+                        requirement="AES-003:manifest-version",
+                        remediation=(
+                            "Use a `manifest_version` with major version "
+                            f"{SUPPORTED_MANIFEST_MAJOR}, or an AEMS revision "
+                            "that supports the declared version."
+                        ),
+                        evidence=str(
+                            _lookup(loaded, CORE_FIELDS["manifest-version"])
+                        ),
+                    )
+                )
         except StructuredDataError as exc:
             findings.append(
                 ProjectZeroFinding(
@@ -626,7 +704,9 @@ def assess_project_zero(
                 )
             )
 
-        findings.extend(_certification_findings(root, manifest))
+        certification, deferrals = _certification_findings(root, manifest)
+        findings, deferred = _apply_deferrals(findings, deferrals)
+        findings.extend(certification)
         if (
             declared_state != "ENGINEERING_READY"
             and not any(
@@ -645,6 +725,35 @@ def assess_project_zero(
                     remediation=(
                         "After certification approval, update `project_zero.state` "
                         "to `ENGINEERING_READY` in a reviewed change."
+                    ),
+                )
+            )
+        # AES-002: a declared state is never later than the evidence supports.
+        supported = next(
+            (
+                state
+                for state in PROJECT_ZERO_STATES
+                if any(finding.state == state for finding in findings)
+            ),
+            PROJECT_ZERO_STATES[-1],
+        )
+        if declared_state in PROJECT_ZERO_STATES and PROJECT_ZERO_STATES.index(
+            declared_state
+        ) > PROJECT_ZERO_STATES.index(supported):
+            findings.append(
+                ProjectZeroFinding(
+                    # Reported in the state that blocks, so that it does not
+                    # change which state the evidence supports.
+                    identifier=_finding_id(supported, "declared-state-too-late"),
+                    state=supported,
+                    severity="high",
+                    title=(
+                        f"Declared state {declared_state} is later than the "
+                        f"evidence supports ({supported})"
+                    ),
+                    requirement="AES-002:declared-state",
+                    remediation=(
+                        f"Declare `{supported}` until its blockers are resolved."
                     ),
                 )
             )
@@ -675,7 +784,17 @@ def assess_project_zero(
             tuple(sorted(set(enabled_modules) & KNOWN_MODULES)),
         ),
         _state_result("CERTIFICATION", findings),
-        _state_result("ENGINEERING_READY", findings),
+        StateResult(
+            state="ENGINEERING_READY",
+            # Reached only when nothing is left in any state.
+            satisfied=not findings,
+            finding_ids=_state_result("ENGINEERING_READY", findings).finding_ids,
+            evidence=(
+                ("an earlier state is blocked",)
+                if any(finding.state != "ENGINEERING_READY" for finding in findings)
+                else ()
+            ),
+        ),
     ]
 
     first_blocked = next(
@@ -709,4 +828,5 @@ def assess_project_zero(
         findings=findings,
         issue_graph=graph,
         modules_run=modules_run,
+        deferred=deferred,
     )

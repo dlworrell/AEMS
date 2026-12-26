@@ -126,6 +126,7 @@ jobs:
           clang-tidy --verify-config --config-file="$config"
 
       - name: Run distributed AES-SEC-001 governance scan
+        id: scan
         uses: dlworrell/AEMS/.github/actions/aes-sec-001@4f00a705bd3bb9fb42c512ce0581f68adc69d81c
         with:
           scan-root: ${{ inputs.scan_root }}
@@ -135,11 +136,19 @@ jobs:
           strict: ${{ inputs.strict }}
           strict-review-ratchet: ${{ inputs.strict_review_ratchet }}
 
+      # EVID-01: upload only when the scope was resolved and the scan ran, and
+      # only the two reports it writes. A failed strict scan still uploads, so
+      # its diagnostics are kept; the job stays failed.
       - name: Upload governance evidence
-        if: always()
+        if: >-
+          !cancelled()
+          && steps.scope.outcome == 'success'
+          && (steps.scan.outcome == 'success' || steps.scan.outcome == 'failure')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aes-sec-001-${{ steps.scope.outputs.artifact }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ steps.scope.outputs.output }}/
+          path: |
+            ${{ steps.scope.outputs.output }}/report.json
+            ${{ steps.scope.outputs.output }}/report.md
           if-no-files-found: error
           retention-days: 30
