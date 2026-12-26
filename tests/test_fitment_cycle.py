@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
@@ -384,6 +385,56 @@ class CycleTests(unittest.TestCase):
         cycle = self.make(gh, reviewer([finding()])[0])
         cycle.run()
         self.assertFalse([p for p, _ in gh.posts if p == f"/repos/{REPO}/issues"])
+
+    def _review_copies(self, *, tree=None, reviewed="c" * 40, status="added", sha="a1"):
+        """The files sent to the model when one skill copy and one source file changed."""
+        skill = ".agents/skills/x/SKILL.md"
+        compare = promoted(files=(skill, "src/a.py"))
+        compare["files"][0].update(sha=sha, status=status)
+        source = fc.SHARED_COPIES_SOURCE
+        if tree is None:
+            tree = {"tree": [{"path": skill, "sha": "a1", "type": "blob"}]}
+        gh = FakeGitHub(routes(**{f"/repos/{REPO}/compare/main...{FIT}": compare,
+                                  f"/repos/{source}/git/trees/{reviewed}?recursive=1": tree}))
+        review, model = reviewer()
+        cycle = self.make(gh, review)
+        load = cycle.store.load
+
+        def with_source():
+            state = load()
+            if reviewed:
+                state["repos"][source] = {"reviewed": reviewed}
+            return state
+        with mock.patch.object(cycle.store, "load", with_source):
+            self.assertEqual(cycle.run(), 0)
+        self.assertEqual(len(model.requests), 1)
+        item = json.loads(model.requests[0]["messages"][0]["content"].split("<change>\n", 1)[1]
+                          .rsplit("\n</change>", 1)[0])
+        return [f["path"] for f in item["files"]], item["all_changed_files"]
+
+    def test_an_identical_skill_copy_is_not_reviewed_again(self):
+        sent, listed = self._review_copies()
+        self.assertEqual(sent, ["src/a.py"])
+        self.assertEqual([f["path"] for f in listed], [".agents/skills/x/SKILL.md", "src/a.py"])
+        self.assertIn("already reviewed", listed[0]["note"])
+        self.assertNotIn("note", listed[1])
+
+    def test_any_doubt_about_a_skill_copy_means_a_review(self):
+        for case in ({"sha": "b2"}, {"sha": None}, {"status": "removed"}, {"status": "renamed"}, {"reviewed": None},
+                     {"tree": {"truncated": True, "tree": [
+                         {"path": ".agents/skills/x/SKILL.md", "sha": "a1", "type": "blob"}]}},
+                     {"tree": {"tree": [{"path": ".agents/skills/y/SKILL.md", "sha": "a1", "type": "blob"}]}},
+                     {"tree": fc.GitHubError(502, "unavailable")}):
+            with self.subTest(case=case):
+                sent, _ = self._review_copies(**case)
+                self.assertEqual(sent, [".agents/skills/x/SKILL.md", "src/a.py"])
+
+    def test_the_source_repository_reviews_its_own_copies(self):
+        gh = FakeGitHub(routes())
+        cycle = self.make(gh, reviewer()[0])
+        cycle.state = {"repos": {fc.SHARED_COPIES_SOURCE: {"reviewed": "c" * 40}}}
+        files = [{"filename": ".agents/skills/x/SKILL.md", "sha": "a1", "status": "modified"}]
+        self.assertEqual(cycle.reviewed_copies(fc.SHARED_COPIES_SOURCE, files), set())
 
     def test_every_review_request_lists_all_changed_files(self):
         # code-noodling #272-#274: a source file and its tests landed in different requests,
