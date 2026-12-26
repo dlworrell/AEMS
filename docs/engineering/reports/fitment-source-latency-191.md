@@ -1,7 +1,8 @@
 # Fitment Source Latency: AEMS #191
 
-Status: pre-change baseline; post-deployment acceptance pending.
-All times UTC on December 2, 2026 unless noted.
+Status: accepted from live runs on December 25, 2026. The baseline comes first,
+the live evidence last.
+Baseline times are UTC on December 2, 2026 unless noted.
 
 [AEMS issue #191](https://github.com/dlworrell/AEMS/issues/191) records
 the November 24 baseline: 10 h 1 m 31 s for Code Noodling #284 and at
@@ -48,3 +49,33 @@ pre-change baseline, not proof the permanent fix is deployed.
 4. Confirm the pipeline board identifies the current SHA and the next action.
    Keep #191 open until live evidence is recorded; local tests are not live
    certification or owner approval.
+
+## Live evidence after the fix
+
+The fix, [`935affa`](https://github.com/dlworrell/AEMS/commit/935affa7d9c40857b173a3755d6cdd7fd7c5eadf),
+is on main. On December 25, 2026 two scheduled cycles opened promotions and
+posted `fitment/source` on them in the same run. No run was started by hand and
+no promotion was made for this test. Both ran AEMS main at `e9b652f`.
+
+| Cycle (event) | Pull request | Direction | Head | Opened (UTC) | Check posted (UTC) | Wait |
+|---|---|---|---|---|---|---|
+| [#1906](https://github.com/dlworrell/AEMS/actions/runs/51730568936/job/159918371370) (scheduled) | [AEMS #259](https://github.com/dlworrell/AEMS/pull/259) | dev-daily → fitment | `bac3318` | 05:17:24 | [05:17:24](https://github.com/dlworrell/AEMS/runs/159918730948) | under 1 s |
+| [#1911](https://github.com/dlworrell/AEMS/actions/runs/51749779500/job/159979757934) (scheduled) | [AEMS #260](https://github.com/dlworrell/AEMS/pull/260) | fitment → main | `682dcbd` | 07:47:38 | [07:47:40](https://github.com/dlworrell/AEMS/runs/159980579107) | 2 s |
+| [#1911](https://github.com/dlworrell/AEMS/actions/runs/51749779500/job/159979757934) (scheduled) | [Code Noodling #362](https://github.com/dlworrell/code-noodling/pull/362) | fitment → main | `5564a4c` | 07:49:21 | [07:49:23](https://github.com/dlworrell/code-noodling/runs/159981271801) | 2 s |
+
+Each job log names the promotion it opened and the check it posted, with the
+same head. Each check comes from `catylist-ring-0` (5474337) and concluded with
+success. The waits compare with 10 h 1 m 31 s and at least 42 m 32 s in
+November, and 25 m 10 s on December 2.
+
+**Schedule.** Both runs were created about one minute after their :15 and :45
+slots, and both ran the cycle step.
+
+**Board.** The [pipeline board](https://github.com/dlworrell/AEMS/issues/155)
+updated at 05:23 UTC on December 26 shows the waiting promotion's head SHA and
+the next action, "ready to merge; owner action". The manual fallback is in
+[Fitment cycle](../fitment-cycle.md#operating-it).
+
+**Not observed live.** No head moved while a cycle was opening its promotion, so
+that refusal is covered by tests only
+(`test_changed_head_is_held_then_rechecked_on_the_current_pr_head`).
