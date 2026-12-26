@@ -150,6 +150,122 @@ class ProjectZeroTests(unittest.TestCase):
                 )
             )
 
+    def _assess(self, manifest: str):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "docs").mkdir()
+            (root / "docs" / "project-zero-certification.md").write_text(
+                "# Approved\n", encoding="utf-8"
+            )
+            (root / "aes-manifest.yaml").write_text(manifest, encoding="utf-8")
+            return assess_project_zero(root)
+
+    def _requirements(self, assessment) -> set[str]:
+        return {finding.requirement for finding in assessment.findings}
+
+    def test_unsupported_manifest_version_is_refused(self) -> None:
+        for version in ("2.0.0", "10", "0.9.0", "latest", "1.x"):
+            with self.subTest(version=version):
+                assessment = self._assess(
+                    READY_MANIFEST.replace(
+                        "manifest_version: 1.0.0", f"manifest_version: {version}"
+                    )
+                )
+                self.assertEqual(assessment.current_state, "UNINITIALIZED")
+                self.assertIsNone(assessment.declared_state)
+                self.assertEqual(
+                    self._requirements(assessment), {"AES-003:manifest-version"}
+                )
+
+    def test_later_minor_versions_and_the_older_key_are_read(self) -> None:
+        for line in ("manifest_version: 1.7.3", "manifest_version: 1", "schema_version: 1"):
+            with self.subTest(line=line):
+                assessment = self._assess(
+                    READY_MANIFEST.replace("manifest_version: 1.0.0", line)
+                )
+                self.assertTrue(assessment.engineering_ready)
+
+    def test_declared_state_may_not_be_later_than_the_evidence(self) -> None:
+        assessment = self._assess(
+            READY_MANIFEST.replace("  role: test-repository\n", "")
+        )
+        self.assertEqual(assessment.current_state, "METADATA")
+        self.assertIn("AES-002:declared-state", self._requirements(assessment))
+        self.assertFalse(assessment.state_results[-1].satisfied)
+
+        unapproved = READY_MANIFEST.replace("status: approved", "status: candidate")
+        assessment = self._assess(unapproved)
+        self.assertEqual(assessment.current_state, "CERTIFICATION")
+        self.assertIn("AES-002:declared-state", self._requirements(assessment))
+
+        assessment = self._assess(
+            unapproved.replace("state: ENGINEERING_READY", "state: CERTIFICATION")
+        )
+        self.assertEqual(
+            self._requirements(assessment), {"AES-002:certification"}
+        )
+
+    def test_a_complete_deferral_clears_only_its_requirement(self) -> None:
+        deferral = (
+            "  accepted_deferrals:\n"
+            "    - id: DEF-001\n"
+            "      requirement: AES-003:repository-role\n"
+            "      rationale: the purpose is undecided\n"
+            "      owner: example\n"
+            "      intended_resolution: decide it by March\n"
+            "  certification:\n"
+        )
+        manifest = READY_MANIFEST.replace("  role: test-repository\n", "").replace(
+            "  certification:\n", deferral
+        )
+        assessment = self._assess(manifest)
+        self.assertTrue(assessment.engineering_ready)
+        self.assertEqual(
+            assessment.deferred,
+            [
+                {
+                    "deferral": "DEF-001",
+                    "finding": "AEMS-P0-METADATA-REPOSITORY-ROLE",
+                    "requirement": "AES-003:repository-role",
+                    "state": "METADATA",
+                }
+            ],
+        )
+        self.assertIn("DEF-001", assessment.to_markdown())
+
+        # A second gap still blocks.
+        assessment = self._assess(
+            manifest.replace("  lifecycle: active\n", "")
+        )
+        self.assertEqual(assessment.current_state, "METADATA")
+        # An incomplete deferral clears nothing.
+        assessment = self._assess(
+            manifest.replace("      intended_resolution: decide it by March\n", "")
+        )
+        self.assertEqual(assessment.current_state, "METADATA")
+        self.assertEqual(assessment.deferred, [])
+
+    def test_certification_and_manifest_mistakes_cannot_be_deferred(self) -> None:
+        for requirement, broken in (
+            ("AES-002:certification", ("status: approved", "status: candidate")),
+            ("AES-002:evidence", ("output_root: build", "output_root: ../build")),
+        ):
+            with self.subTest(requirement=requirement):
+                assessment = self._assess(
+                    READY_MANIFEST.replace(*broken).replace(
+                        "  certification:\n",
+                        "  accepted_deferrals:\n"
+                        "    - id: DEF-001\n"
+                        f"      requirement: {requirement}\n"
+                        "      rationale: later\n"
+                        "      owner: example\n"
+                        "      intended_resolution: later\n"
+                        "  certification:\n",
+                    )
+                )
+                self.assertIn(requirement, self._requirements(assessment))
+                self.assertEqual(assessment.deferred, [])
+
 
 if __name__ == "__main__":
     unittest.main()
