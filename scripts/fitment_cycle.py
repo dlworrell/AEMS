@@ -78,6 +78,10 @@ MAX_REVIEW_ATTEMPTS = 3  # failed model reviews of one fitment head before the c
 
 FINGERPRINT_PATTERN = re.compile(r"<!-- fitment:fp=([0-9a-f]{16}) -->")
 SHA_PATTERN = re.compile(r"[0-9a-f]{40}")
+# Catylist ADR-0023: every repository may carry the same copies of the agent skills. Catylist's
+# copies are reviewed there, so an identical copy elsewhere is not sent to the model again.
+SHARED_COPIES = ".agents/skills/"
+SHARED_COPIES_SOURCE = "dlworrell/Catylist"
 # A closing keyword followed by one issue reference or a list of them:
 # "Fixes #12", "Fixes: #12", "Fixes #12, #13 and #14", "closes #3, and #4".
 # Every number in the list closes, not only the first. A reference to another
@@ -717,6 +721,8 @@ class Cycle:
         if not files:
             repo_state["reviewed"] = head
             return True, f"{head[:12]} has no unreviewed changes."
+        copies = self.reviewed_copies(repository, compare.get("files") or [])
+        reviewable = [f for f in files if f["path"] not in copies]
         messages = [((c.get("commit") or {}).get("message") or "").splitlines()[0] for c in compare.get("commits") or []]
         followups = self.fixed_files(repository, compare.get("commits") or [])
         changed = {f["path"] for f in files}
@@ -725,7 +731,10 @@ class Cycle:
         # so a source file whose tests or docs landed in another batch is not reported as untested
         # or undocumented (code-noodling #272-#274: three false major findings blocked a release).
         inventory = [{"path": f["path"], "status": f["status"]} for f in files]
-        batches = review_batches(files)
+        for entry in inventory:
+            if entry["path"] in copies:
+                entry["note"] = f"identical copy, already reviewed in {SHARED_COPIES_SOURCE}"
+        batches = review_batches(reviewable)
         try:
             for number, batch in enumerate(batches, start=1):
                 found, _ = self.reviewer.review({"repository": repository, "range": compare.get("html_url", ""),
@@ -752,8 +761,30 @@ class Cycle:
         self.file_findings(repository, head, compare.get("html_url", ""), findings, followups)
         for key in ("pending_findings", "pending_compare", "pending_followups"):
             repo_state.pop(key, None)
-        self.note(repository, "review", f"{head[:12]}: {len(files)} files, {len(findings)} findings")
+        self.note(repository, "review", f"{head[:12]}: {len(reviewable)} files, {len(findings)} findings"
+                  + (f", {len(copies)} shared copies not reviewed again" if copies else ""))
         return True, f"{head[:12]} reviewed: {len(findings)} findings."
+
+    def reviewed_copies(self, repository: str, files: list[dict[str, Any]]) -> set[str]:
+        """Added or changed skill copies whose content is identical to a commit reviewed in Catylist.
+
+        Any doubt means a normal review: an edited copy, a new path, no reviewed commit yet,
+        or a tree that cannot be read in full.
+        """
+        shared = {f["filename"]: f.get("sha") for f in files
+                  if f.get("filename", "").startswith(SHARED_COPIES) and f.get("status") in ("added", "modified")}
+        source = self.state["repos"].get(SHARED_COPIES_SOURCE, {}).get("reviewed")
+        if not shared or not source or repository == SHARED_COPIES_SOURCE:
+            return set()
+        try:
+            tree = self.gh.get(f"/repos/{SHARED_COPIES_SOURCE}/git/trees/{source}?recursive=1") or {}
+        except GitHubError as exc:
+            self.log(f"::notice::{repository}: shared copies are reviewed again: {exc}")
+            return set()
+        if tree.get("truncated"):
+            return set()
+        blobs = {(item.get("path"), item.get("sha")) for item in tree.get("tree") or [] if item.get("type") == "blob"}
+        return {path for path, sha in shared.items() if sha and (path, sha) in blobs}
 
     def fixed_files(self, repository: str, commits: list[dict[str, Any]]) -> dict[str, int]:
         """Each file changed by a commit that says ``Fixes #N`` for a ``fitment`` issue, mapped to N.

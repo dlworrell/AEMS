@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 import tempfile
 from pathlib import Path
@@ -232,6 +233,10 @@ class ProjectZeroTests(unittest.TestCase):
             ],
         )
         self.assertIn("DEF-001", assessment.to_markdown())
+        self.assertEqual(assessment.to_dict()["deferred"], assessment.deferred)
+        self.assertEqual(
+            json.loads(assessment.to_json())["deferred"][0]["deferral"], "DEF-001"
+        )
 
         # A second gap still blocks.
         assessment = self._assess(
@@ -244,6 +249,8 @@ class ProjectZeroTests(unittest.TestCase):
         )
         self.assertEqual(assessment.current_state, "METADATA")
         self.assertEqual(assessment.deferred, [])
+        self.assertEqual(assessment.to_dict()["deferred"], [])
+        self.assertNotIn("Accepted deferrals", assessment.to_markdown())
 
     def test_certification_and_manifest_mistakes_cannot_be_deferred(self) -> None:
         for requirement, broken in (
