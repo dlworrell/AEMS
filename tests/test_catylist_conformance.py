@@ -142,6 +142,16 @@ class ConformanceTests(unittest.TestCase):
                 self.assertIn(old, MANIFEST)
                 self.assert_only_finding(self.assess(MANIFEST.replace(old, new, 1)), check, text)
 
+    def test_a_contradiction_is_found_wherever_the_block_is_named(self):
+        listed = MANIFEST.replace("- AES-002", "- AES-002\n    - AES-SEC-002", 1)
+        for key in ("a11y", "zone"):  # sort before and after ``applicable``
+            block = f"  {key}:\n    id: AES-SEC-002\n    applicability: not-applicable\n"
+            for old, new in (("standards:\n", "standards:\n" + block), ("scopes:\n", block + "scopes:\n")):
+                with self.subTest(key=key, before=old):
+                    self.assertIn(old, listed)
+                    self.assert_only_finding(self.assess(listed.replace(old, new, 1)),
+                                             "standards", "says contradictory")
+
     def test_missing_symlinked_and_unreadable_manifests_are_findings(self):
         self.assert_only_finding(self.assess(None), "manifest", "is missing")
         self.assert_only_finding(self.assess("a: 1\na: 2\n"), "manifest", "cannot be read")

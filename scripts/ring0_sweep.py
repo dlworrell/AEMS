@@ -795,6 +795,33 @@ def commit_check_runs(gh: "Client", repository: str, sha: str, max_pages: int = 
     raise GitHubError(0, f"{repository}@{sha[:12]}: more than {max_pages * 100} check runs; refusing a partial read")
 
 
+# Reviewers whose outage must not hold a merge: (status context, the login that posts it).
+ADVISORY_STATUSES = frozenset({("capy/review", "capy-ai[bot]")})
+
+
+def only_unrun_advisory_statuses(gh: "Client", repository: str, sha: str) -> bool:
+    """Whether an advisory review that could not run is all that a commit's statuses hold against it.
+
+    GitHub calls such a pull request ``unstable``. ``error`` means that the review did not run, for
+    example because the account is out of credits. ``failure`` is a review's own verdict and is
+    never ignored. Anything unclear is False: no such status, another status that has not passed,
+    too many statuses for one page, or statuses that cannot be read.
+    """
+    try:
+        statuses = gh.get(f"/repos/{repository}/commits/{sha}/statuses?per_page=100") or []
+    except GitHubError:
+        return False
+    if len(statuses) >= 100:
+        return False
+    latest: dict[str, dict[str, Any]] = {}
+    for status in statuses:  # newest first
+        latest.setdefault(status.get("context") or "", status)
+    held = [s for s in latest.values() if s.get("state") != "success"]
+    return bool(held) and all(
+        s.get("state") == "error"
+        and (s.get("context"), (s.get("creator") or {}).get("login")) in ADVISORY_STATUSES for s in held)
+
+
 class Client(Protocol):
     def get(self, path: str) -> Any: ...
     def get_all(self, path: str, limit: int = 1000) -> list[Any]: ...

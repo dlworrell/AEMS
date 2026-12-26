@@ -38,6 +38,18 @@ repository in `config/fitment.json` it:
 | Gate | `fitment` on the `fitment` head fails while another check on it fails, a `blocker` or `major` fitment issue is open, or the review could not run |
 | Promotion | Opens `dev-daily` → `fitment` when `dev-daily` is ahead and its CI is green, and `fitment` → `main` when the gate passes. In the same cycle, Ring 0 checks the new PR’s exact head against the eligible SHA and the live PR before posting `fitment/source` |
 
+### Shared skill copies
+
+Repositories carry identical copies of the agent skills in `.agents/skills/`
+(Catylist [ADR-0023](https://github.com/dlworrell/Catylist/blob/main/docs/adr/ADR-0023-agent-skills-in-governed-repositories.md)).
+Catylist's copies are reviewed there. In any other repository, an added or
+changed copy is not sent to the model again when its path and content match the
+last Catylist `fitment` commit that was reviewed. The run log counts them.
+
+A copy that differs, a deleted copy, and every copy while Catylist has no
+reviewed commit or its tree can't be read, are reviewed as usual. The secret,
+unsafe code and workflow scans are separate and still cover all copies.
+
 ### Repositories it skips
 
 Owner decision (2026-11-06): a repository listed in `config/fitment.json` is
@@ -124,6 +136,9 @@ reviewed with everything else.
 - **Pause:** disable the workflow in the Actions tab.
 - **State:** `fitment/state.json` on AEMS's `ring0/ledger` branch records the
   last reviewed `fitment` head per repository and the checks already posted.
+  It is saved after each paid review and after each repository, so a run that
+  reaches the job's 50-minute limit loses at most the review in progress, and
+  the next run continues from there.
   Deleting a repository's entry makes the next cycle review from `main` again.
 - **Review retry limit:** a paid review of one `fitment` head is attempted at
   most `MAX_REVIEW_ATTEMPTS` (3) times. After that the `fitment` gate keeps

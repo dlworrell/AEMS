@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
@@ -385,6 +386,56 @@ class CycleTests(unittest.TestCase):
         cycle.run()
         self.assertFalse([p for p, _ in gh.posts if p == f"/repos/{REPO}/issues"])
 
+    def _review_copies(self, *, tree=None, reviewed="c" * 40, status="added", sha="a1"):
+        """The files sent to the model when one skill copy and one source file changed."""
+        skill = ".agents/skills/x/SKILL.md"
+        compare = promoted(files=(skill, "src/a.py"))
+        compare["files"][0].update(sha=sha, status=status)
+        source = fc.SHARED_COPIES_SOURCE
+        if tree is None:
+            tree = {"tree": [{"path": skill, "sha": "a1", "type": "blob"}]}
+        gh = FakeGitHub(routes(**{f"/repos/{REPO}/compare/main...{FIT}": compare,
+                                  f"/repos/{source}/git/trees/{reviewed}?recursive=1": tree}))
+        review, model = reviewer()
+        cycle = self.make(gh, review)
+        load = cycle.store.load
+
+        def with_source():
+            state = load()
+            if reviewed:
+                state["repos"][source] = {"reviewed": reviewed}
+            return state
+        with mock.patch.object(cycle.store, "load", with_source):
+            self.assertEqual(cycle.run(), 0)
+        self.assertEqual(len(model.requests), 1)
+        item = json.loads(model.requests[0]["messages"][0]["content"].split("<change>\n", 1)[1]
+                          .rsplit("\n</change>", 1)[0])
+        return [f["path"] for f in item["files"]], item["all_changed_files"]
+
+    def test_an_identical_skill_copy_is_not_reviewed_again(self):
+        sent, listed = self._review_copies()
+        self.assertEqual(sent, ["src/a.py"])
+        self.assertEqual([f["path"] for f in listed], [".agents/skills/x/SKILL.md", "src/a.py"])
+        self.assertIn("already reviewed", listed[0]["note"])
+        self.assertNotIn("note", listed[1])
+
+    def test_any_doubt_about_a_skill_copy_means_a_review(self):
+        for case in ({"sha": "b2"}, {"sha": None}, {"status": "removed"}, {"status": "renamed"}, {"reviewed": None},
+                     {"tree": {"truncated": True, "tree": [
+                         {"path": ".agents/skills/x/SKILL.md", "sha": "a1", "type": "blob"}]}},
+                     {"tree": {"tree": [{"path": ".agents/skills/y/SKILL.md", "sha": "a1", "type": "blob"}]}},
+                     {"tree": fc.GitHubError(502, "unavailable")}):
+            with self.subTest(case=case):
+                sent, _ = self._review_copies(**case)
+                self.assertEqual(sent, [".agents/skills/x/SKILL.md", "src/a.py"])
+
+    def test_the_source_repository_reviews_its_own_copies(self):
+        gh = FakeGitHub(routes())
+        cycle = self.make(gh, reviewer()[0])
+        cycle.state = {"repos": {fc.SHARED_COPIES_SOURCE: {"reviewed": "c" * 40}}}
+        files = [{"filename": ".agents/skills/x/SKILL.md", "sha": "a1", "status": "modified"}]
+        self.assertEqual(cycle.reviewed_copies(fc.SHARED_COPIES_SOURCE, files), set())
+
     def test_every_review_request_lists_all_changed_files(self):
         # code-noodling #272-#274: a source file and its tests landed in different requests,
         # and the reviewer, seeing only its own batch, reported the tests as missing.
@@ -582,6 +633,31 @@ class CycleTests(unittest.TestCase):
         self.assertEqual(model2.requests, [])  # filed from the stored findings
         self.assertEqual(len([p for p, _ in gh2.posts if p == f"/repos/{REPO}/issues"]), 1)
         self.assertNotIn("pending_findings", state["repos"][REPO])
+
+    def test_a_run_stopped_while_filing_keeps_the_paid_review(self):
+        # Regression, 2026-12-26: state was saved only at the end, so a run stopped at the job's
+        # time limit lost every review, and the next run paid for them and filed them again.
+        gh = FakeGitHub(routes(**{f"/repos/{REPO}/compare/main...{FIT}": promoted()}))
+        gh.post = mock.Mock(side_effect=KeyboardInterrupt)
+        with self.assertRaises(KeyboardInterrupt):
+            self.make(gh, reviewer([finding()])[0]).run()
+        saved = json.loads((Path(self.tmp.name) / "fitment-state.json").read_text())["repos"][REPO]
+        self.assertEqual(saved["reviewed"], FIT)
+        self.assertEqual(len(saved["pending_findings"]), 1)
+
+    def test_a_run_stopped_in_one_repository_keeps_the_ones_before_it(self):
+        other = "dlworrell/other"
+        gh = FakeGitHub(routes(**{f"/repos/{REPO}/compare/main...{FIT}": promoted(),
+                                  "/installation/repositories": {"repositories": [{"full_name": REPO},
+                                                                                  {"full_name": other}]}}))
+        cycle = self.make(gh, reviewer([finding()])[0])
+        cycle.config = fc.Config("dlworrell/AEMS", "m", "medium", (REPO, other))
+        one = cycle.cycle_repository
+        cycle.cycle_repository = lambda name: one(name) if name == REPO else (_ for _ in ()).throw(KeyboardInterrupt)
+        with self.assertRaises(KeyboardInterrupt):
+            cycle.run()
+        saved = json.loads((Path(self.tmp.name) / "fitment-state.json").read_text())["repos"][REPO]
+        self.assertEqual(saved, {"reviewed": FIT})
 
     def test_stored_findings_are_filed_after_fitment_moves(self):
         old = "1" * 40
@@ -891,6 +967,21 @@ class StateStoreTests(unittest.TestCase):
             fc.StateStore(gh, "dlworrell/AEMS", False, Path(tmp)).save({"repos": {}, "posted": {}}, NOW)
         self.assertEqual(gh.posts, [])
         self.assertEqual(len(gh.puts), 1)
+
+    def test_a_run_can_save_several_times_and_skips_an_unchanged_state(self):
+        gh = FakeGitHub({"/repos/dlworrell/AEMS/git/ref/heads/ring0/ledger": {"object": {"sha": MAIN}}})
+        gh.put = lambda path, body: (gh.puts.append((path, body)),
+                                     {"content": {"sha": f"blob{len(gh.puts)}"}})[1]
+        state = {"repos": {}, "posted": {}}
+        with tempfile.TemporaryDirectory() as tmp:
+            store = fc.StateStore(gh, "dlworrell/AEMS", False, Path(tmp))
+            store.save(state, NOW)
+            store.save(state, NOW)
+            self.assertEqual(len(gh.puts), 1)
+            state["repos"][REPO] = {"reviewed": FIT}
+            store.save(state, NOW)
+        # The second write names the blob from the first, or GitHub would refuse it.
+        self.assertEqual([body.get("sha") for _, body in gh.puts], [None, "blob1"])
 
 
 if __name__ == "__main__":

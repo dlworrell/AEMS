@@ -20,6 +20,7 @@ from typing import Any
 STANDARD = "AES-DEV-001"
 
 EXCLUDED_DIRS = {
+    ".agents",  # copied agent skills, not the repository's own evidence (Catylist ADR-0023)
     ".git",
     ".hg",
     ".svn",
