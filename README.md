@@ -87,6 +87,9 @@ python3 scripts/aems_project_zero.py /path/to/repository \
   --output build/aems/project-zero
 ```
 
+[Project Zero assessment](docs/engineering/project-zero.md) explains the states,
+the supported manifest version, accepted deferrals and the report.
+
 Generate a deterministic inventory:
 
 ```sh
