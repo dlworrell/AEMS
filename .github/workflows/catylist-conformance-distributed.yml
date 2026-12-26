@@ -1,0 +1,148 @@
+name: Catylist Conformance
+
+# Compares the calling repository with its Catylist inventory entry (Catylist
+# ADR-0022, issue 23): manifest, scopes, live rulesets and, on a pull request,
+# commit signatures. A caller pins this workflow and passes the same commit:
+#
+#   permissions:
+#     contents: read
+#     pull-requests: read
+#   jobs:
+#     conformance:
+#       uses: dlworrell/AEMS/.github/workflows/catylist-conformance-distributed.yml@<40-hex sha>
+#       with:
+#         aems_ref: <the same 40-hex sha>
+#
+# Call it from `pull_request` and `push` only, never from `pull_request_target`
+# or `workflow_run` (Catylist ADR-0004 rule 4). It needs no secrets. Mode stays
+# "report-only" until the owner approves the repository's transition (Catylist
+# ADR-0007 section 2.5).
+
+on:
+  workflow_call:
+    inputs:
+      aems_ref:
+        description: Full 40-hex AEMS commit providing the check; match the pinned workflow ref.
+        required: true
+        type: string
+      mode:
+        description: report-only or enforce.
+        required: false
+        default: report-only
+        type: string
+    outputs:
+      outcome:
+        description: conforming, nonconforming, unverified or error.
+        value: ${{ jobs.conformance.outputs.outcome }}
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  conformance:
+    name: Catylist conformance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      outcome: ${{ steps.check.outputs.outcome }}
+    steps:
+      - name: Validate the inputs
+        env:
+          AEMS_REF: ${{ inputs.aems_ref }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          if [[ ! "$AEMS_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=Catylist conformance::aems_ref must be a full 40-hex commit"
+            exit 2
+          fi
+          if [[ "$MODE" != report-only && "$MODE" != enforce ]]; then
+            echo "::error title=Catylist conformance::mode must be report-only or enforce"
+            exit 2
+          fi
+
+      - name: Check out the governed repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: governed
+          persist-credentials: false
+
+      - name: Check out the pinned AEMS check
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dlworrell/AEMS
+          ref: ${{ inputs.aems_ref }}
+          path: aems
+          persist-credentials: false
+
+      # The accepted inventory is the one on Catylist main. The report records
+      # the exact commit.
+      - name: Check out the Catylist inventory
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: dlworrell/Catylist
+          ref: main
+          path: catylist
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Compare with the inventory
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          OUTPUT: ${{ runner.temp }}/catylist-conformance
+        run: |
+          mkdir -p "$OUTPUT"
+          arguments=()
+          if [[ -n "$PULL_REQUEST" ]]; then
+            # Its outcome is part of the report, so a failure here must not stop the step.
+            python3 aems/scripts/pr_signatures.py --repository "$GITHUB_REPOSITORY" \
+              --pr "$PULL_REQUEST" --expected-head "$HEAD_SHA" \
+              --output "$OUTPUT/signatures.json" > /dev/null || true
+            arguments+=(--signatures "$OUTPUT/signatures.json")
+          fi
+          status=0
+          python3 aems/scripts/catylist_conformance.py governed \
+            --repository "$GITHUB_REPOSITORY" \
+            --inventory catylist/inventory/repositories.json \
+            --inventory-commit "$(git -C catylist rev-parse HEAD)" \
+            --rulesets "${arguments[@]}" \
+            --json-output "$OUTPUT/report.json" \
+            --markdown-output "$OUTPUT/report.md" || status=$?
+          case "$status" in
+            0) outcome=conforming ;;
+            1) outcome=nonconforming ;;
+            3) outcome=unverified ;;
+            *) outcome=error ;;
+          esac
+          echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
+          if [[ -f "$OUTPUT/report.md" ]]; then
+            cat "$OUTPUT/report.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ "$outcome" == error ]]; then
+            echo "::error title=Catylist conformance::the check itself failed; see the log"
+            exit 2
+          fi
+          if [[ "$outcome" != conforming ]]; then
+            echo "::warning title=Catylist conformance::outcome: $outcome; see the job summary"
+          fi
+          # Missing evidence is reported, not blocked: the token cannot read every setting.
+          if [[ "$MODE" == enforce && "$outcome" == nonconforming ]]; then
+            exit 1
+          fi
+
+      - name: Upload the report
+        if: ${{ !cancelled() && steps.check.outcome != 'skipped' && steps.check.outputs.outcome != 'error' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: catylist-conformance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/catylist-conformance/
+          if-no-files-found: error
+          retention-days: 30
