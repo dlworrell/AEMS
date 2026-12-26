@@ -3,7 +3,7 @@
 from __future__ import annotations
 import argparse
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import subprocess
 import sys
 
@@ -36,7 +36,10 @@ def coverage(root: Path, manifest: dict, files: list[str]) -> dict:
     assignments = {".": []}
     assignments.update({path: [] for path in sorted(paths)})
     for filename in sorted(set(files)):
-        relative_prefix(filename)
+        # Git tracks literal names, and brackets are common in web routes.
+        name = PurePosixPath(filename)
+        if not filename or name.is_absolute() or ".." in name.parts:
+            raise ValueError(f"invalid tracked path: {filename!r}")
         owners = [p for p in paths if filename.startswith(p + "/")]
         if len(owners) > 1:
             raise ValueError(f"overlapping scope ownership: {filename}")
