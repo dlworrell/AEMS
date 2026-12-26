@@ -75,19 +75,20 @@ def declared_standards(manifest: dict[str, Any]) -> dict[str, str]:
     """Repository-level applicability from ``standards.applicable`` and the named blocks."""
     standards = _mapping(manifest.get("standards"))
     result: dict[str, str] = {}
-    for key in sorted(standards):
-        value = standards[key]
+
+    def declare(name: str, applicability: str) -> None:
+        # The answer must not depend on the order of the keys in the manifest.
+        if result.setdefault(name, applicability) != applicability:
+            result[name] = "contradictory"
+
+    for key, value in standards.items():
         if key == "applicable":
             for item in value if isinstance(value, list) else []:
                 name = item.get("id") if isinstance(item, dict) else item
                 if name:
-                    result.setdefault(str(name), "applicable")
+                    declare(str(name), "applicable")
         elif isinstance(value, dict) and value.get("id"):
-            applicability = str(value.get("applicability") or "applicable")
-            name = str(value["id"])
-            if result.get(name, applicability) != applicability:
-                applicability = "contradictory"
-            result[name] = applicability
+            declare(str(value["id"]), str(value.get("applicability") or "applicable"))
     return result
 
 
