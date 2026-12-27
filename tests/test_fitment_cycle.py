@@ -429,6 +429,23 @@ class CycleTests(unittest.TestCase):
                 sent, _ = self._review_copies(**case)
                 self.assertEqual(sent, [".agents/skills/x/SKILL.md", "src/a.py"])
 
+    def test_a_change_of_only_identical_copies_asks_the_model_nothing(self):
+        skill, source, seen = ".agents/skills/x/SKILL.md", fc.SHARED_COPIES_SOURCE, "c" * 40
+        compare = promoted(files=(skill,))
+        compare["files"][0]["sha"] = "a1"
+        gh = FakeGitHub(routes(**{
+            f"/repos/{REPO}/compare/main...{FIT}": compare,
+            f"/repos/{source}/git/trees/{seen}?recursive=1": {"tree": [{"path": skill, "sha": "a1", "type": "blob"}]}}))
+        review, model = reviewer([finding(file=skill)])
+        cycle = self.make(gh, review)
+        cycle.state = {"repos": {source: {"reviewed": seen}}}
+        passed, _ = cycle.review(REPO, "main", FIT)
+        self.assertTrue(passed)
+        self.assertEqual(model.requests, [])
+        self.assertEqual(cycle.state["repos"][REPO]["reviewed"], FIT)
+        self.assertFalse([p for p, _ in gh.posts if p == f"/repos/{REPO}/issues"])
+        self.assertIn("1 shared copies not reviewed again", str(cycle.summary))
+
     def test_the_source_repository_reviews_its_own_copies(self):
         gh = FakeGitHub(routes())
         cycle = self.make(gh, reviewer()[0])

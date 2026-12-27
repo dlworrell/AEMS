@@ -177,7 +177,7 @@ Don't skip heading levels. Don't use heading styles for non-heading content.
 - Ensure sufficient contrast (4.5:1 for normal text, 3:1 for large text)
 - Don't rely solely on color to convey information (use icons, text, or patterns too)
 
-## Accessibility (WCAG 2.1 AA)
+## Accessibility (WCAG 2.2 AA)
 
 Every component must meet these standards:
 
@@ -218,18 +218,22 @@ For menus, dialogs, tabs, listboxes and comboboxes, follow the [WAI-ARIA APG pat
 ### Focus Management
 
 ```tsx
-// Move focus when content changes
+// showModal() moves focus into the dialog, makes the page behind it inert,
+// and returns focus on close. The `open` attribute does none of these.
 function Dialog({ isOpen, onClose }: DialogProps) {
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
-    if (isOpen) closeRef.current?.focus();
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (isOpen && !dialog.open) dialog.showModal();
+    if (!isOpen && dialog.open) dialog.close();
   }, [isOpen]);
 
-  // Trap focus inside dialog when open
+  // onClose also runs when the user presses Escape
   return (
-    <dialog open={isOpen}>
-      <button ref={closeRef} onClick={onClose}>Close</button>
+    <dialog ref={dialogRef} onClose={onClose} aria-label="Edit task">
+      <button onClick={onClose}>Close</button>
       {/* dialog content */}
     </dialog>
   );

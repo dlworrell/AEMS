@@ -208,7 +208,7 @@ Two questions in, the agent has discovered the actual ask isn't "a dashboard." I
 
 ## Red Flags
 
-- Three or more questions in a single message: that's batching, not interviewing
+- More than one question in a single message: that's batching, not interviewing
 - A question without your hypothesis attached: that's surveying, not committing
 - Accepting "whatever you think is best" as a terminal answer
 - Producing a spec, plan, or task list before the user has explicitly confirmed your restate
