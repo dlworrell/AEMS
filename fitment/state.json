@@ -567,6 +567,7 @@
     "dlworrell/evo:fitment/source:729c990c37a1a0421ac41e8b3d26b78aaed8e67c": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:e8f7dc9c9483",
     "dlworrell/evo:fitment/source:74304693b075feee032da490ec8f6bf254d89654": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:2ca1ab311486",
     "dlworrell/evo:fitment/source:74ed4c8403fcb3eb37be2d82f579b5fbc12d9f96": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:2d739ef092f8",
+    "dlworrell/evo:fitment/source:7ff091223b98c87b3c344d2bc0e62ad984585f43": "success:fitment \u2192 main is the ADR-0013 promotion path:3a1e8b646a92",
     "dlworrell/evo:fitment/source:84500ab74cee942be00249470acf94640c5a79e1": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:67d14928207c",
     "dlworrell/evo:fitment/source:88eef8895c8361d112ef326c926b94de61b44b4d": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:75437e44fa73",
     "dlworrell/evo:fitment/source:8c1705cb47a223fb438d3385cfe145f1d5337562": "success:fitment \u2192 main is the ADR-0013 promotion path:5eaed21e4efd",
@@ -721,7 +722,77 @@
       "reviewed": "954a0e0da16dec377e505daf451fe14cf1b6277f"
     },
     "dlworrell/evo": {
-      "reviewed": "2ebf4245c91fbd0de6d6319eddbf1ff363cf0bb5"
+      "pending_compare": "https://github.com/dlworrell/evo/compare/2ebf4245c91fbd0de6d6319eddbf1ff363cf0bb5...7ff091223b98c87b3c344d2bc0e62ad984585f43",
+      "pending_findings": [
+        {
+          "detail": "Section 4 of the new contract says: \"EVO refuses a checkpoint whose recorded baseline, analysis, policies or providers differ.\" The same range corrects ADR-0050 after the fitment review. It replaces \"bound to the baseline, analysis, policies and providers\" with \"identity record binds it to the baseline, analysis, seed, toolchain, workload, host and policies\". The guide's new checkpoint table also lists `baseline_fingerprint`, `analysis_fingerprint`, `random_seed`, `toolchain_identity`, `workload_identity`, `catalogue_identity` and the policy identities, with no provider identity. EVO-005 therefore keeps the wording that the other two documents just dropped. It also leaves out seed, toolchain, workload and catalogue.",
+          "file": "docs/specs/EVO-005-compatibility-contract.md",
+          "kind": "documentation",
+          "remedy": "Make the EVO-005 sentence match the identity record. Either list the same identities as the guide table, or link to the guide's #checkpoints section instead of repeating the list. If providers really are part of the identity, add them to the ADR-0050 text and to the guide table instead.",
+          "severity": "minor",
+          "title": "Checkpoint identity list disagrees with the corrected ADR-0050 and guide"
+        },
+        {
+          "detail": "The two new rows for the UniFFI skill references use `| this change |` in the Commit column. Every other row names a commit (for example `7d8256c`, `3b84de3`). After merge, \"this change\" no longer identifies anything, so the row cannot be traced when the fix is offered upstream or audited.",
+          "file": "rea/LOCAL-CHANGES.md",
+          "kind": "documentation",
+          "remedy": "Replace \"this change\" with the hash of the commit that moved the UniFFI guidance (the \"Give UniFFI guidance its own heading in the REA skill\" commit), as the other rows do.",
+          "severity": "minor",
+          "title": "Commit column says \"this change\" instead of a commit hash"
+        },
+        {
+          "detail": "The change creates the file eagerly with `fd, local_path = tempfile.mkstemp(dir=remote_files_dir())`. The cleanup, `os.unlink(local_path)`, sits only in `except pwndbg.dbg_mod.DebuggerError`. Any other exception from `download_remote_file` leaves an empty file in `remote_files_dir()`. The old `mktemp` path created nothing up front, so this leftover is new. LOCAL-CHANGES.md and CODEQL-TRIAGE.md both say the copy is \"removed after a failure\".",
+          "file": "rea/third_party/pwndbg/pwndbg/pwndbg/aglib/file.py",
+          "kind": "defect",
+          "remedy": "Unlink in a broader handler (for example `except BaseException: os.unlink(local_path); raise`, keeping the OSError translation for DebuggerError). Alternatively, narrow the documentation to say only debugger errors clean up.",
+          "severity": "minor",
+          "title": "Temporary file removed only on DebuggerError, not on every failure"
+        },
+        {
+          "detail": "`@hono/node-server` moves from 2.0.12 to 2.2.0, and its engines field changes from `\"node\": \">=20\"` to `\"node\": \">=22.12.0\"`. Neither the agent's package.json `engines` field nor the LOCAL-CHANGES.md row (\"fast-uri, hono, @hono/node-server and ip-address by override (Dependabot)\") records that Node 20 is no longer supported.",
+          "file": "rea/third_party/evmole/evmole/agent/mcp/package-lock.json",
+          "kind": "documentation",
+          "remedy": "Record the new minimum Node version (22.12) in the LOCAL-CHANGES.md row or the agent's package.json `engines` field. If Node 20 must stay supported, pin `@hono/node-server` below 2.2.",
+          "severity": "minor",
+          "title": "Dependency bump raises the MCP agent's Node requirement silently"
+        },
+        {
+          "detail": "The change adds overrides that cross major versions: `\"css-what\": \"8.1.0\"` (was 6.1.0) and `\"domutils\": \"4.1.0\"` (was 2.8.0). Both are pulled in by html-webpack-plugin's css-select 4 chain, which declares css-what ^6 and domutils ^2.8. The lockfile also moves webpack to 5.114.4, which replaces terser-webpack-plugin with minimizer-webpack-plugin. That leaves the `\"terser-webpack-plugin\": \"5.3.17\"` override stale. The parcel and parcel_packageExports examples add the same forced `domutils` 4.1.0. Nothing in this range shows `npm run build` being run for these examples.",
+          "file": "rea/third_party/evmole/evmole/javascript/examples/webpack/package.json",
+          "kind": "test",
+          "remedy": "Run each example's build with the new overrides and record the result, for example in the LOCAL-CHANGES.md row or a CI step. Drop the stale terser-webpack-plugin override.",
+          "severity": "minor",
+          "title": "Major-version overrides with no evidence the example still builds"
+        },
+        {
+          "detail": "In `core_changes`, a struct whose field names and types are unchanged but whose recorded size, alignment or offsets differ is classed additive: `elif struct != new[\"structs\"][name]: changes.append((\"additive\", f\"struct {name} has a new layout; consumers must rebuild\"))`. A change that forces consumers to rebuild is a binary-compatibility break. Because `version_allows` only needs a minor step for `additive`, a 1.x release could ship it as 1.(x+1). This can happen when a typedef's underlying type changes while `qualType` stays the same. `tests/test_stability_baseline.py` has no case for a layout-only change, so the classification is untested.",
+          "file": "scripts/stability_baseline.py",
+          "kind": "defect",
+          "remedy": "Class a layout-only change as `breaking`, or cite the EVO-005 clause that allows rebuild-required changes in a minor step. Add a test that changes only a recorded `offset` or `size` and asserts the expected level.",
+          "severity": "minor",
+          "title": "Layout-only struct change is classed additive despite 'must rebuild'"
+        },
+        {
+          "detail": "The override `\"minimatch@^9\": \"11.0.10\"` resolves a `^9` range to a different major version. The lock file shows the consequences for `@typescript-eslint/typescript-estree/node_modules/minimatch`: its engines change from `>=16 || 14 >=14.17` to `20 || >=22`, its license changes from ISC to BlueOak-1.0.0, and it gains a new dependency. The consumer declares `^9`, so its build or lint may break on Node 18 or on an API change.",
+          "file": "rea/third_party/web-network-captures/mitmproxy/web/package.json",
+          "kind": "defect",
+          "remedy": "Pin a patched 9.x release if one exists. Otherwise, record in rea/LOCAL-CHANGES.md why the major jump is safe and which Node versions the vendored web build needs, and confirm that the license change is reflected in rea/licenses/npm-dependencies.txt.",
+          "severity": "minor",
+          "title": "minimatch@^9 override forces a major-version jump to 11.0.10"
+        }
+      ],
+      "pending_followups": {
+        "docs/adr/ADR-0041-reproducible-candidate-performance-fitness.md": 289,
+        "docs/adr/ADR-0050-installed-evolution-and-evidence-bundle.md": 289,
+        "docs/algorithms.md": 289,
+        "docs/guides/standalone-cli.md": 289,
+        "docs/roadmap.md": 289,
+        "docs/specs/EVO-002-source-optimizer-contract.md": 289,
+        "rea/.agents/skills/reverse-engineer-anything/references/native-and-artifacts.md": 293,
+        "rea/.cursor-plugin/skills/reverse-engineer-anything/references/native-and-artifacts.md": 293,
+        "rea/LOCAL-CHANGES.md": 293
+      },
+      "reviewed": "7ff091223b98c87b3c344d2bc0e62ad984585f43"
     },
     "dlworrell/herkules-1934-english": {
       "reviewed": "e0d5fd30a6e12711a1a945d1e9f73fb69722b2bf"
