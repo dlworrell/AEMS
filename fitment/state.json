@@ -207,6 +207,7 @@
     "dlworrell/Catylist:fitment:fa129e2ed877304b36804c640b5e327c237b5033": "failure:Not ready for release:c8d7e511a8e9",
     "dlworrell/EWT:fitment/source:12ca2e2cbb51fda853b5383dd0d67ff1413a9a20": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:cbdcf7768e5f",
     "dlworrell/EWT:fitment/source:177f6320f036035f5c99389ad4e41e68eb35eaa0": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:6e3e4fb76ad0",
+    "dlworrell/EWT:fitment/source:190fcff87c086aa3ca39394ad7c4c75926458658": "success:fitment \u2192 main is the ADR-0013 promotion path:22f0a95ef1c7",
     "dlworrell/EWT:fitment/source:1e01bbc3d2cd09ec529ed859b57af9550f572099": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:819393bfdbdd",
     "dlworrell/EWT:fitment/source:20fbf20a245b8c4a741825252c3798a162e17344": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:c2665d895b22",
     "dlworrell/EWT:fitment/source:25c44676e2b04df73cf6c99aab06a2fc50ec062d": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:6e3e4fb76ad0",
@@ -222,6 +223,7 @@
     "dlworrell/EWT:fitment/source:ce0252f0adca68b0e77d491e8ddd9cca7a0107a7": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:1da655648430",
     "dlworrell/EWT:fitment/source:d8b3bc1ef0475bcc0433b48889469112bed485d7": "success:fitment \u2192 main is the ADR-0013 promotion path:d361ae7ad644",
     "dlworrell/EWT:fitment/source:eaac137131b1b67e3a67ac8eca01008150c7d290": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:e0e8108c21df",
+    "dlworrell/EWT:fitment:190fcff87c086aa3ca39394ad7c4c75926458658": "success:Ready for release:e61c399c2cb3",
     "dlworrell/EWT:fitment:93c5408b9db7ee5491e12e7c91a1b3e14fa2caa0": "failure:Not ready for release:37eb1502d3f7",
     "dlworrell/EWT:fitment:99ec71c859977de11eca469bee2b0705c3863d8a": "success:Ready for release:d02e69e380d6",
     "dlworrell/EWT:fitment:b34d1a498f1ddddcee2aa334ecc37d7d26ea523f": "success:Ready for release:046c0ebd88d0",
@@ -694,34 +696,6 @@
       "reviewed": "a7a68ce9a125c9151e05fb491973005569e27652"
     },
     "dlworrell/EWT": {
-      "pending_compare": "https://github.com/dlworrell/EWT/compare/d5c39fadfd1f297cdfc4579eb15f324983f398e8...190fcff87c086aa3ca39394ad7c4c75926458658",
-      "pending_findings": [
-        {
-          "detail": "`ewt/cli.py` now marks a record usable only if `isinstance(record[\"manifest_sha256\"], str)`, and `report` reads `record[\"manifest_sha256\"]`. The existing `test_an_unusable_record_is_refused` cases are all unusable for other reasons: missing file, `\"{\"`, `\"[]\"`, and a project lacking fields. None has well-formed projects with `manifest_sha256` missing or not a string, so nothing exercises the new clause. This matters for records written before the manifest digest was checked, because `schema_version` is still 1.",
-          "file": "tests/test_cli.py",
-          "kind": "test",
-          "remedy": "In `test_an_unusable_record_is_refused`, add one record with valid projects but no `manifest_sha256`, and one where it is not a string (for example `null`). Assert exit code 2 and the one-line message for both.",
-          "severity": "minor",
-          "title": "No test that a record without a usable manifest_sha256 is refused"
-        }
-      ],
-      "pending_followups": {
-        ".agents/README.md": 32,
-        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 32,
-        ".agents/skills/frontend-ui-engineering/SKILL.md": 32,
-        ".agents/skills/interview-me/SKILL.md": 32,
-        ".agents/skills/iterate-pr/SKILL.md": 32,
-        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 32,
-        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 32,
-        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 32,
-        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 32,
-        ".agents/skills/shipping-and-launch/SKILL.md": 32,
-        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 32,
-        ".agents/skills/spec-driven-development/SKILL.md": 32,
-        "docs/specifications/EWT-SPEC-001-read-only-cli.md": 37,
-        "ewt/workspace.py": 37,
-        "tests/test_cli.py": 37
-      },
       "reviewed": "190fcff87c086aa3ca39394ad7c4c75926458658"
     },
     "dlworrell/JAG": {
