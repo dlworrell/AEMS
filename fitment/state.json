@@ -694,7 +694,35 @@
       "reviewed": "a7a68ce9a125c9151e05fb491973005569e27652"
     },
     "dlworrell/EWT": {
-      "reviewed": "d5c39fadfd1f297cdfc4579eb15f324983f398e8"
+      "pending_compare": "https://github.com/dlworrell/EWT/compare/d5c39fadfd1f297cdfc4579eb15f324983f398e8...190fcff87c086aa3ca39394ad7c4c75926458658",
+      "pending_findings": [
+        {
+          "detail": "`ewt/cli.py` now marks a record usable only if `isinstance(record[\"manifest_sha256\"], str)`, and `report` reads `record[\"manifest_sha256\"]`. The existing `test_an_unusable_record_is_refused` cases are all unusable for other reasons: missing file, `\"{\"`, `\"[]\"`, and a project lacking fields. None has well-formed projects with `manifest_sha256` missing or not a string, so nothing exercises the new clause. This matters for records written before the manifest digest was checked, because `schema_version` is still 1.",
+          "file": "tests/test_cli.py",
+          "kind": "test",
+          "remedy": "In `test_an_unusable_record_is_refused`, add one record with valid projects but no `manifest_sha256`, and one where it is not a string (for example `null`). Assert exit code 2 and the one-line message for both.",
+          "severity": "minor",
+          "title": "No test that a record without a usable manifest_sha256 is refused"
+        }
+      ],
+      "pending_followups": {
+        ".agents/README.md": 32,
+        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 32,
+        ".agents/skills/frontend-ui-engineering/SKILL.md": 32,
+        ".agents/skills/interview-me/SKILL.md": 32,
+        ".agents/skills/iterate-pr/SKILL.md": 32,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 32,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 32,
+        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 32,
+        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 32,
+        ".agents/skills/shipping-and-launch/SKILL.md": 32,
+        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 32,
+        ".agents/skills/spec-driven-development/SKILL.md": 32,
+        "docs/specifications/EWT-SPEC-001-read-only-cli.md": 37,
+        "ewt/workspace.py": 37,
+        "tests/test_cli.py": 37
+      },
+      "reviewed": "190fcff87c086aa3ca39394ad7c4c75926458658"
     },
     "dlworrell/JAG": {
       "reviewed": "116160d7342fb49f2492fd83f0e3da4843384c32"
