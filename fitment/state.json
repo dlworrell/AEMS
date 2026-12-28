@@ -381,6 +381,7 @@
     "dlworrell/atarix:fitment/source:a73f71f2a0ea236992d480dd0310e0c79a24b17c": "success:fitment \u2192 main is the ADR-0013 promotion path:a7d35b79170a",
     "dlworrell/atarix:fitment/source:ad2950a026183625f98ec60e279006c97bfc202b": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:dabeda907d91",
     "dlworrell/atarix:fitment/source:afb930800bc63b216df862f7bcb981033877377c": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:f32f106b7ed9",
+    "dlworrell/atarix:fitment/source:b9c55d7634a36b85867fd3d09057cac2af642089": "success:fitment \u2192 main is the ADR-0013 promotion path:8e059a52fcf4",
     "dlworrell/atarix:fitment/source:bcc5e07e963a023c9454c65308f4097cad4d44f9": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:c5a5fb06521f",
     "dlworrell/atarix:fitment/source:c114d5baf56db06fb349f08f70283ec98f05f4f3": "success:fitment \u2192 main is the ADR-0013 promotion path:ef2936af32a1",
     "dlworrell/atarix:fitment/source:c183cc972b37570da1850fa70b0be375e1beda0c": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:74795e1c08b3",
@@ -740,7 +741,10 @@
       "reviewed": "55c29a8e1f54921d7af82c3d46be2b3043703aea"
     },
     "dlworrell/atarix": {
-      "reviewed": "e9a62ad3a5108f52c292ab04cb81d603d46e1c8e"
+      "pending_compare": "https://github.com/dlworrell/atarix/compare/e9a62ad3a5108f52c292ab04cb81d603d46e1c8e...b9c55d7634a36b85867fd3d09057cac2af642089",
+      "pending_findings": [],
+      "pending_followups": {},
+      "reviewed": "b9c55d7634a36b85867fd3d09057cac2af642089"
     },
     "dlworrell/code-noodling": {
       "reviewed": "1a01e666a9ae23b96d2b9fe9b9758243cdfbe750"
