@@ -23,6 +23,7 @@ The board is the open AEMS issue titled **Pipeline board**, labelled `pipeline-b
   [advisory review that could not run](omnibus-merge.md#advisory-reviews) does not
   count against a pull request. Also listed:
   - repositories whose `fitment` branch is ahead of the default branch but which have no release candidate open yet;
+  - repositories with [security alerts waiting for a decision](security-alerts.md);
   - pull requests that target the default branch directly, skipping the flow. Examples are Dependabot security updates and bot-opened pull requests. Route these through `dev-daily`, or close them.
 - **Stages.** One row per repository in `config/fitment.json`, with:
   - open topic pull requests;
