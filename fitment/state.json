@@ -668,6 +668,7 @@
     "dlworrell/openCUDA:fitment/source:afdec1a2743ccf341cca3473da3573f6e6e0c6d2": "success:fitment \u2192 main is the ADR-0013 promotion path:fbbeebe891f2",
     "dlworrell/openCUDA:fitment/source:ca7b736bc0a402491480c92ba696b965f42da2c2": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:b755b4aa47ac",
     "dlworrell/openCUDA:fitment/source:d596cabed74d48e90d7f13d9dc435ec741e71aec": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:5b33f73fad2d",
+    "dlworrell/openCUDA:fitment/source:db2008d4b2fa7b4c11da79c37623f042188304fe": "success:fitment \u2192 main is the ADR-0013 promotion path:96e5662e4d29",
     "dlworrell/openCUDA:fitment/source:f50d4ae807b8cec57714c8eb3ae8a66d59daa8eb": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:1da11798c225",
     "dlworrell/openCUDA:fitment/source:f6acfcfb28f1027ad5affc8d871660e24de5d8f0": "success:fitment \u2192 main is the ADR-0013 promotion path:d32a9e825c89",
     "dlworrell/openCUDA:fitment:15e6416884fa00675483f6c92dda0028312b9d37": "failure:Not ready for release:435d6de45571",
@@ -677,6 +678,7 @@
     "dlworrell/openCUDA:fitment:7473de5ad065c898c8a9465310ffbf7ef6eb5714": "success:Ready for release:3c535b7841d6",
     "dlworrell/openCUDA:fitment:afdec1a2743ccf341cca3473da3573f6e6e0c6d2": "success:Ready for release:8cf91105b829",
     "dlworrell/openCUDA:fitment:d0db5d5c0847f300801b9d3587099a5ad29d803a": "failure:Not ready for release:478b9f9635b7",
+    "dlworrell/openCUDA:fitment:db2008d4b2fa7b4c11da79c37623f042188304fe": "success:Ready for release:485bc86650c4",
     "dlworrell/openCUDA:fitment:f6acfcfb28f1027ad5affc8d871660e24de5d8f0": "success:Ready for release:9c2572fe86e5",
     "dlworrell/repo_templates:fitment/source:0068d0de6b39034e488e4bc02c6c21950c235ad6": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:60e0c1d1c61e",
     "dlworrell/repo_templates:fitment/source:1e95dc23f18897c61af18bb8c874055d6de43342": "success:fitment \u2192 main is the ADR-0013 promotion path:98354da9ce4b",
@@ -748,23 +750,6 @@
       "reviewed": "e0d5fd30a6e12711a1a945d1e9f73fb69722b2bf"
     },
     "dlworrell/openCUDA": {
-      "pending_compare": "https://github.com/dlworrell/openCUDA/compare/7473de5ad065c898c8a9465310ffbf7ef6eb5714...db2008d4b2fa7b4c11da79c37623f042188304fe",
-      "pending_findings": [],
-      "pending_followups": {
-        ".agents/README.md": 84,
-        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 84,
-        ".agents/skills/frontend-ui-engineering/SKILL.md": 84,
-        ".agents/skills/interview-me/SKILL.md": 84,
-        ".agents/skills/iterate-pr/SKILL.md": 84,
-        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 84,
-        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 84,
-        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 84,
-        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 84,
-        ".agents/skills/shipping-and-launch/SKILL.md": 84,
-        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 84,
-        ".agents/skills/spec-driven-development/SKILL.md": 84,
-        "python/tests/test_content_policy.py": 87
-      },
       "reviewed": "db2008d4b2fa7b4c11da79c37623f042188304fe"
     },
     "dlworrell/repo_templates": {
