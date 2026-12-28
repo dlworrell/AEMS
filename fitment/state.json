@@ -737,7 +737,42 @@
       "reviewed": "1a01e666a9ae23b96d2b9fe9b9758243cdfbe750"
     },
     "dlworrell/engineering-docs-toolkit": {
-      "reviewed": "954a0e0da16dec377e505daf451fe14cf1b6277f"
+      "pending_compare": "https://github.com/dlworrell/engineering-docs-toolkit/compare/954a0e0da16dec377e505daf451fe14cf1b6277f...f62fa6534755edb7ebced41734f8311b2069b9bc",
+      "pending_findings": [
+        {
+          "detail": "`_project_path` compares `Path(os.path.normpath(root / value)).is_relative_to(os.path.normpath(root))` without making `root` absolute first. If `root` is relative, for example `Path('.')`, then `normpath` gives `'.'` and `'../elsewhere'`. `Path('../elsewhere').is_relative_to('.')` returns True, because `'.'` is among its parents. So the new guard accepts exactly the escape it is meant to refuse. The tests only use the absolute `tmp_path`, so they do not catch this. The callers that pass `root` are not in this patch, so I could not confirm whether `root` is always absolute.",
+          "file": "edt/project_import.py",
+          "kind": "defect",
+          "remedy": "Normalise both sides from an absolute base, for example `base = os.path.abspath(root)` and `os.path.abspath(os.path.join(base, value))`, then compare those. Add a parametrised case to `tests/test_project_import.py` that calls `load_project_import_config` with a relative root (for example after `monkeypatch.chdir(tmp_path)`, passing `Path('.')`) and expects `../elsewhere` to be refused.",
+          "severity": "minor",
+          "title": "Containment check passes '../' paths when root is relative"
+        },
+        {
+          "detail": "The change makes `load_project_import_config` raise `ValueError(\"{key} must be inside the project folder: ...\")` for `primary_pdf`, `edom`, `reports` and `pages` values that leave the project folder. It also deliberately accepts symlinks inside the project that point elsewhere. Apart from the new docstring on the private `_project_path`, no documentation file in `all_changed_files` records this constraint. Users with existing manifests that point outside the project will now get an error.",
+          "file": "edt/project_import.py",
+          "kind": "documentation",
+          "remedy": "Wherever `edt/project.yml` keys are documented (README, `docs/`, or a changelog if the repository keeps one), state that these four paths must be inside the project folder. Say that a symlink inside the project is the supported way to use a source stored elsewhere.",
+          "severity": "minor",
+          "title": "New manifest path restriction is not described outside the docstring"
+        }
+      ],
+      "pending_followups": {
+        ".agents/README.md": 40,
+        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 40,
+        ".agents/skills/frontend-ui-engineering/SKILL.md": 40,
+        ".agents/skills/interview-me/SKILL.md": 40,
+        ".agents/skills/iterate-pr/SKILL.md": 40,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 40,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 40,
+        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 40,
+        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 40,
+        ".agents/skills/shipping-and-launch/SKILL.md": 40,
+        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 40,
+        ".agents/skills/spec-driven-development/SKILL.md": 40,
+        "edt/project_import.py": 46,
+        "tests/test_project_import.py": 46
+      },
+      "reviewed": "f62fa6534755edb7ebced41734f8311b2069b9bc"
     },
     "dlworrell/evo": {
       "reviewed": "7ff091223b98c87b3c344d2bc0e62ad984585f43"
