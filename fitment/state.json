@@ -256,6 +256,7 @@
     "dlworrell/Just-a-Geek-LLC:fitment/source:0cb4af7616153293a27cbc78186cb5b5201d86a8": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:4fe47c9daebd",
     "dlworrell/Just-a-Geek-LLC:fitment/source:17b8e45a0e2cce792677ce97cd1f989f740d813d": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:2cb2f1c2bd23",
     "dlworrell/Just-a-Geek-LLC:fitment/source:253f5a1f44a331bb2d842fedfbc0b3193dc47a1a": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:a3787d2e1753",
+    "dlworrell/Just-a-Geek-LLC:fitment/source:266c78cc9cd2843c90e90cdcd52354fa20479700": "success:fitment \u2192 main is the ADR-0013 promotion path:e80ea8f1ac29",
     "dlworrell/Just-a-Geek-LLC:fitment/source:27bab6a0490469ba57d73cb520fe2020735e6686": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:c541e2f28201",
     "dlworrell/Just-a-Geek-LLC:fitment/source:30cf3ed1b8d49397cc0537184bd11035833b3a02": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:a3787d2e1753",
     "dlworrell/Just-a-Geek-LLC:fitment/source:318a476eaaeff05c335cde98002aa9a29d593260": "success:fitment \u2192 main is the ADR-0013 promotion path:2f2d2952d11e",
@@ -277,6 +278,7 @@
     "dlworrell/Just-a-Geek-LLC:fitment/source:cd3731e6db665b68128370a720b0232a37e145e9": "success:fitment \u2192 main is the ADR-0013 promotion path:4f1ef90901e1",
     "dlworrell/Just-a-Geek-LLC:fitment/source:d6d952e9b00bc9fd2033462a254c4e5f742dec92": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:87df649c9def",
     "dlworrell/Just-a-Geek-LLC:fitment/source:dbb1e32c4fa8938f6b2955e8c47a21e183cc2c56": "success:fitment \u2192 main is the ADR-0013 promotion path:4f1ef90901e1",
+    "dlworrell/Just-a-Geek-LLC:fitment:266c78cc9cd2843c90e90cdcd52354fa20479700": "success:Ready for release:5c8906b93f70",
     "dlworrell/Just-a-Geek-LLC:fitment:318a476eaaeff05c335cde98002aa9a29d593260": "success:Ready for release:9b4bf2a9ec51",
     "dlworrell/Just-a-Geek-LLC:fitment:36c3407d4eead976f565bfdb982b58c35432fd91": "success:Ready for release:3c6a12b7edd5",
     "dlworrell/Just-a-Geek-LLC:fitment:398afe8594d87e8cd0004d2e602a94d92f2e216a": "failure:Not ready for release:2ef821f49f30",
@@ -711,22 +713,6 @@
       "reviewed": "116160d7342fb49f2492fd83f0e3da4843384c32"
     },
     "dlworrell/Just-a-Geek-LLC": {
-      "pending_compare": "https://github.com/dlworrell/Just-a-Geek-LLC/compare/8a4aa529545fcbd1c10b4df957528a648e6fc601...266c78cc9cd2843c90e90cdcd52354fa20479700",
-      "pending_findings": [],
-      "pending_followups": {
-        ".agents/README.md": 57,
-        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 57,
-        ".agents/skills/frontend-ui-engineering/SKILL.md": 57,
-        ".agents/skills/interview-me/SKILL.md": 57,
-        ".agents/skills/iterate-pr/SKILL.md": 57,
-        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 57,
-        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 57,
-        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 57,
-        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 57,
-        ".agents/skills/shipping-and-launch/SKILL.md": 57,
-        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 57,
-        ".agents/skills/spec-driven-development/SKILL.md": 57
-      },
       "reviewed": "266c78cc9cd2843c90e90cdcd52354fa20479700"
     },
     "dlworrell/P0": {
