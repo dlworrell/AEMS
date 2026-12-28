@@ -641,6 +641,7 @@
     "dlworrell/evo:fitment:d6d1b795ef658fc40394f4e0e7ec627b70ec45c9": "failure:Not ready for release:1fbd3956d454",
     "dlworrell/evo:fitment:d975f2bf661015085c2c6d066b75b2fa921df82e": "success:Ready for release:e58dd0db0808",
     "dlworrell/evo:fitment:e08409f4ddc75057bce3b92c64df84c61834618c": "failure:Not ready for release:48958b2cff64",
+    "dlworrell/evo:fitment:e641a198d1c16bf0c1af84dec0189e764f37c713": "success:Ready for release:77f58e174482",
     "dlworrell/evo:fitment:f5a875225c994e929cc01c939d0aa3135dd26443": "success:Ready for release:d5b0d3921e55",
     "dlworrell/herkules-1934-english:fitment/source:0a398abcab006e5164a771843586d86b56a658cf": "success:fitment \u2192 main is the ADR-0013 promotion path:59a1e0b7e18c",
     "dlworrell/herkules-1934-english:fitment/source:134203e497af8817873845e39a21d48514069da5": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:b75013b43c68",
@@ -758,31 +759,6 @@
       "reviewed": "f62fa6534755edb7ebced41734f8311b2069b9bc"
     },
     "dlworrell/evo": {
-      "pending_compare": "https://github.com/dlworrell/evo/compare/7ff091223b98c87b3c344d2bc0e62ad984585f43...e641a198d1c16bf0c1af84dec0189e764f37c713",
-      "pending_findings": [
-        {
-          "detail": "The docstring says `--approved` \"fails unless each of them ends up dismissed\", which reads as success when an alert is already dismissed. The code only looks at the alerts `list_alerts` returns for the ref. The test stub returns them only for `state=open` URLs, which suggests open alerts only. An approved key missing from that list is put in `unmet`: `unmet = sorted(key for key in approved if key not in seen or key in blocked)`. The run then raises \"nothing dismissed: not found\u2026\". So an alert dismissed earlier, by hand or by a run that failed partway through its PATCH requests, makes every later run for that approvals file fail, and nothing else is dismissed. No D6 subtest covers an approved alert that is already dismissed.",
-          "file": "tools/ci_security/dispositions.py",
-          "kind": "defect",
-          "remedy": "Choose one behaviour and make the code, docstring and ADR Amendment 4 item 3 agree. Either treat an already-dismissed alert as met, by also querying dismissed alerts for the ref, or document that an alert already closed stops the run. Add a D6 subtest for that case.",
-          "severity": "minor",
-          "title": "--approved fails on an approved alert that is already dismissed"
-        }
-      ],
-      "pending_followups": {
-        ".agents/README.md": 286,
-        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 286,
-        ".agents/skills/frontend-ui-engineering/SKILL.md": 286,
-        ".agents/skills/interview-me/SKILL.md": 286,
-        ".agents/skills/iterate-pr/SKILL.md": 286,
-        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 286,
-        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 286,
-        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 286,
-        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 286,
-        ".agents/skills/shipping-and-launch/SKILL.md": 286,
-        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 286,
-        ".agents/skills/spec-driven-development/SKILL.md": 286
-      },
       "reviewed": "e641a198d1c16bf0c1af84dec0189e764f37c713"
     },
     "dlworrell/herkules-1934-english": {
