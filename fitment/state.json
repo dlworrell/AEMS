@@ -642,6 +642,7 @@
     "dlworrell/evo:fitment:e08409f4ddc75057bce3b92c64df84c61834618c": "failure:Not ready for release:48958b2cff64",
     "dlworrell/evo:fitment:f5a875225c994e929cc01c939d0aa3135dd26443": "success:Ready for release:d5b0d3921e55",
     "dlworrell/herkules-1934-english:fitment/source:0a398abcab006e5164a771843586d86b56a658cf": "success:fitment \u2192 main is the ADR-0013 promotion path:59a1e0b7e18c",
+    "dlworrell/herkules-1934-english:fitment/source:134203e497af8817873845e39a21d48514069da5": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:b75013b43c68",
     "dlworrell/herkules-1934-english:fitment/source:250c57eafda9cab778b2fefd24308d7e03551f52": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:648be7358683",
     "dlworrell/herkules-1934-english:fitment/source:28d523c24e29bb979fca50690711aaa46026a569": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:648be7358683",
     "dlworrell/herkules-1934-english:fitment/source:681110dcd01846cbd1547dc0f1b12da3f70e2472": "success:fitment \u2192 main is the ADR-0013 promotion path:5eb1a7f67007",
