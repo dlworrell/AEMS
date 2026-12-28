@@ -748,7 +748,24 @@
       "reviewed": "e0d5fd30a6e12711a1a945d1e9f73fb69722b2bf"
     },
     "dlworrell/openCUDA": {
-      "reviewed": "7473de5ad065c898c8a9465310ffbf7ef6eb5714"
+      "pending_compare": "https://github.com/dlworrell/openCUDA/compare/7473de5ad065c898c8a9465310ffbf7ef6eb5714...db2008d4b2fa7b4c11da79c37623f042188304fe",
+      "pending_findings": [],
+      "pending_followups": {
+        ".agents/README.md": 84,
+        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 84,
+        ".agents/skills/frontend-ui-engineering/SKILL.md": 84,
+        ".agents/skills/interview-me/SKILL.md": 84,
+        ".agents/skills/iterate-pr/SKILL.md": 84,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 84,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 84,
+        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 84,
+        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 84,
+        ".agents/skills/shipping-and-launch/SKILL.md": 84,
+        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 84,
+        ".agents/skills/spec-driven-development/SKILL.md": 84,
+        "python/tests/test_content_policy.py": 87
+      },
+      "reviewed": "db2008d4b2fa7b4c11da79c37623f042188304fe"
     },
     "dlworrell/repo_templates": {
       "reviewed": "e27be634860a56f679a9e0f144198f49476d97c1"
