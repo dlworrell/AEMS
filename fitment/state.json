@@ -169,6 +169,7 @@
     "dlworrell/Catylist:fitment/source:394d9c6a68a98af611d46752c2aa62751dd73b07": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:1964c332e9d7",
     "dlworrell/Catylist:fitment/source:3d211917aae1255b18740aa0c41ea6fc72110565": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:e4fb41abec15",
     "dlworrell/Catylist:fitment/source:41895dc0a59805b4339ba8e67ee5614122918637": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:4f6ce0bbf15f",
+    "dlworrell/Catylist:fitment/source:48a00b80245cf3e7f85c1f6e45ae315f1184faf3": "success:fitment \u2192 main is the ADR-0013 promotion path:6d86f5524f8d",
     "dlworrell/Catylist:fitment/source:525ee2af98c8eb6989877816011593174e241307": "success:fitment \u2192 main is the ADR-0013 promotion path:770cd51b403e",
     "dlworrell/Catylist:fitment/source:61b06c8be22429195e406d6431cc2be1cb690ef5": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:b0402e34498f",
     "dlworrell/Catylist:fitment/source:68adfcab8e40021f0171350690d348601fac16e9": "success:fitment \u2192 main is the ADR-0013 promotion path:29edcf42c120",
@@ -699,7 +700,32 @@
       "reviewed": "2681b533603a35d2f7514618f8a19f2355fe825c"
     },
     "dlworrell/Catylist": {
-      "reviewed": "a7a68ce9a125c9151e05fb491973005569e27652"
+      "pending_compare": "https://github.com/dlworrell/Catylist/compare/a7a68ce9a125c9151e05fb491973005569e27652...48a00b80245cf3e7f85c1f6e45ae315f1184faf3",
+      "pending_findings": [
+        {
+          "detail": "The new example wires `onClose` to both `<button onClick={onClose}>` and `<dialog onClose={onClose}>`. Clicking Close runs `onClose` once. The parent then sets `isOpen` false, and the effect runs `if (!isOpen && dialog.open) dialog.close();`. That `close()` fires the dialog's `close` event, which runs `onClose` a second time. Escape does not have this problem: the dialog is already closed when the effect runs, so it calls `onClose` only once. A reader who copies the pattern gets a double callback, which matters when `onClose` is not idempotent (for example, it toggles state or sends analytics).",
+          "file": ".agents/skills/frontend-ui-engineering/SKILL.md",
+          "kind": "defect",
+          "remedy": "Upstream in dlworrell/agent-skills, because the README says not to edit the copies here: make the button call `dialogRef.current?.close()` instead of `onClose`, so the dialog's `close` event is the only path to `onClose`. Then re-sync this folder.",
+          "severity": "minor",
+          "title": "Dialog example calls onClose twice when Close is clicked"
+        }
+      ],
+      "pending_followups": {
+        ".agents/README.md": 115,
+        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 115,
+        ".agents/skills/frontend-ui-engineering/SKILL.md": 115,
+        ".agents/skills/interview-me/SKILL.md": 115,
+        ".agents/skills/iterate-pr/SKILL.md": 115,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 115,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 115,
+        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 115,
+        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 115,
+        ".agents/skills/shipping-and-launch/SKILL.md": 115,
+        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 115,
+        ".agents/skills/spec-driven-development/SKILL.md": 115
+      },
+      "reviewed": "48a00b80245cf3e7f85c1f6e45ae315f1184faf3"
     },
     "dlworrell/EWT": {
       "reviewed": "190fcff87c086aa3ca39394ad7c4c75926458658"
