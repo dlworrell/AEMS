@@ -77,6 +77,7 @@
     "dlworrell/AEMS:fitment/source:f563c6a02975cb98c3602092e0aa7eace05ca684": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:9f28d777b874",
     "dlworrell/AEMS:fitment/source:f6e05b8f292e047fc4f269ef11ac98edccc5d716": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:b97293c63749",
     "dlworrell/AEMS:fitment/source:f82d995e5a91ce0b9a8f25620a51b9526e1f153f": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:81e2f9d9e406",
+    "dlworrell/AEMS:fitment/source:fa43123a26ea0bcc51f099783b66e2b2bed05d42": "success:fitment \u2192 main is the ADR-0013 promotion path:5487a4b88ef8",
     "dlworrell/AEMS:fitment/source:fbd37f5efaa3ff952dbc1eba2032bbf80ed51a48": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:bae444b2f3ea",
     "dlworrell/AEMS:fitment/source:fe172a74224e4b1ed31d603c83868e9b3a9c794e": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:bc09009382e7",
     "dlworrell/AEMS:fitment/source:ffbd7325fd2109ed52017f5b73eaf810bb40d744": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:ae4de791164f",
@@ -121,6 +122,7 @@
     "dlworrell/AEMS:fitment:ecad36ecca1ac98628fa3ea9e4422e6b6bca73b7": "failure:Not ready for release:e77e252a8413",
     "dlworrell/AEMS:fitment:f1d473064c8b2a512f849716e187ca488d437d88": "success:Ready for release:12592e87933a",
     "dlworrell/AEMS:fitment:f45f3760beaf63b64bef936284df1c58579086a6": "success:Ready for release:de75c58e63b7",
+    "dlworrell/AEMS:fitment:fa43123a26ea0bcc51f099783b66e2b2bed05d42": "success:Ready for release:9c1444ead5b9",
     "dlworrell/AES:fitment/source:2034933d2aba788161d0f75bfcc1d026616dae19": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:fe2a97dfb2db",
     "dlworrell/AES:fitment/source:24135d0a944c576d1a7c5fff79998b6bc359d1f4": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:41e6c646cf15",
     "dlworrell/AES:fitment/source:2681b533603a35d2f7514618f8a19f2355fe825c": "success:fitment \u2192 main is the ADR-0013 promotion path:b96b8a2cdbc8",
@@ -713,28 +715,6 @@
   },
   "repos": {
     "dlworrell/AEMS": {
-      "pending_compare": "https://github.com/dlworrell/AEMS/compare/325e729a5c98c9f37a0101d454db334d36f13e9e...fa43123a26ea0bcc51f099783b66e2b2bed05d42",
-      "pending_findings": [
-        {
-          "detail": "The workflow comment says \"the script never prints which alerts exist\". docs/engineering/security-alerts.md says the log never says \"which kind of alert is open\". `check()` breaks that promise. It prints the issue result together with the names of the other kinds (`result = f\"issue {sync_issue(...)}\"`, then `result += f\"; no results from: {', '.join(off)}\"` and `; could not read: ...`). Suppose code scanning and Dependabot are off and secret scanning has an open alert. The public log then reads `issue opened; no results from: code scanning, Dependabot`, which shows that a secret scanning alert is open. `test_each_kind_of_alert_opens_the_same_issue` only checks that output is the same when every other kind is readable and clear, so it does not catch this.",
-          "file": "scripts/security_alerts.py",
-          "kind": "defect",
-          "remedy": "Remove the inference. Do not print the off and unreadable kind names when an alert is open, or only name them when every readable kind is clear. Alternatively, state plainly in docs/engineering/security-alerts.md and the module docstring that the kind can be worked out by elimination. Add a test with two kinds off and one open that checks the log does not let a reader identify the open kind.",
-          "severity": "major",
-          "title": "Public log can reveal which alert kind is open by elimination"
-        },
-        {
-          "detail": "The `scripts/security_alerts.py` docstring documents `2 unusable configuration or GitHub error before the first repository`. `main()` returns 2 when `load_repositories` or `/installation/repositories` raises. No test covers this. Every `run_check` call writes a valid config and the fake installation listing always succeeds.",
-          "file": "tests/test_security_alerts.py",
-          "kind": "test",
-          "remedy": "Add a test that passes an invalid or missing config file, and one where `get_all('/installation/...')` raises `GitHubError`. Each should assert exit code 2 and an `error:` line on stderr.",
-          "severity": "minor",
-          "title": "Exit code 2 path (bad config or installation read) is not tested"
-        }
-      ],
-      "pending_followups": {
-        "tests/test_fitment_cycle.py": 278
-      },
       "reviewed": "fa43123a26ea0bcc51f099783b66e2b2bed05d42"
     },
     "dlworrell/AES": {
