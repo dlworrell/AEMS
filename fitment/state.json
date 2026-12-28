@@ -64,6 +64,7 @@
     "dlworrell/AEMS:fitment/source:d27b7245627714349fdebddfbafff8fcafa4c6aa": "success:fitment \u2192 main is the ADR-0013 promotion path:8f5237324a5e",
     "dlworrell/AEMS:fitment/source:d9014bed543f882edd8ef9d6182836641734a0b2": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:f67014dc8e67",
     "dlworrell/AEMS:fitment/source:d938c37441a3948aac166cbe3ab699dd6134d960": "success:fitment \u2192 main is the ADR-0013 promotion path:a9bc1824e890",
+    "dlworrell/AEMS:fitment/source:d9473d1c0560ddca41dc06da5f5cdfb00d63483f": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:3c50aa48c41b",
     "dlworrell/AEMS:fitment/source:da2ecefb4e82270ea7904794102de13e7a692ffd": "success:fitment \u2192 main is the ADR-0013 promotion path:626e874a4c67",
     "dlworrell/AEMS:fitment/source:e03490b0011aa1dd05903dbadd9ac234ac6f0364": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:8e1229fe4000",
     "dlworrell/AEMS:fitment/source:e80129c76aa870bc6f372a31f85ce154c1981bcd": "success:fitment \u2192 main is the ADR-0013 promotion path:5c9613e115cf",
