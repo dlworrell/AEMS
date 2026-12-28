@@ -732,7 +732,32 @@
       "reviewed": "e9a62ad3a5108f52c292ab04cb81d603d46e1c8e"
     },
     "dlworrell/code-noodling": {
-      "reviewed": "dde7a34c192de912f4e4077f1086080a5f65825b"
+      "pending_compare": "https://github.com/dlworrell/code-noodling/compare/dde7a34c192de912f4e4077f1086080a5f65825b...1a01e666a9ae23b96d2b9fe9b9758243cdfbe750",
+      "pending_findings": [
+        {
+          "detail": "`scripts/ci/check_public_runners.py` adds a second pinned reusable workflow to `REUSABLE`: `\"dlworrell/AEMS/.github/workflows/catylist-conformance-distributed.yml@0e924dec...\"`. The only test change is in `test_pinned_aems_delegation`, which swaps the pin on the existing `aes-sec-001-distributed.yml` case. No test asserts that the conformance caller passes the check. No test asserts that the same workflow at another ref, or with a `runs-on` override, is refused. The check may already accept the new `.github/workflows/catylist-conformance.yml` in CI, but the unit tests do not record that policy.",
+          "file": "tests/ci/test_public_runners.py",
+          "kind": "test",
+          "remedy": "In `tests/ci/test_public_runners.py`, add a case to `test_pinned_aems_delegation` or a sibling test. It should check that `uses: dlworrell/AEMS/.github/workflows/catylist-conformance-distributed.yml@0e924dec2c89a5cfe2616ab928f3d4c7ac087ec1` passes. It should also check that the same path at an unlisted ref, and the call with an added `runs-on`, are rejected.",
+          "severity": "minor",
+          "title": "New catylist-conformance allowlist entry has no test"
+        }
+      ],
+      "pending_followups": {
+        ".agents/README.md": 370,
+        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 370,
+        ".agents/skills/frontend-ui-engineering/SKILL.md": 370,
+        ".agents/skills/interview-me/SKILL.md": 370,
+        ".agents/skills/iterate-pr/SKILL.md": 370,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 370,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 370,
+        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 370,
+        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 370,
+        ".agents/skills/shipping-and-launch/SKILL.md": 370,
+        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 370,
+        ".agents/skills/spec-driven-development/SKILL.md": 370
+      },
+      "reviewed": "1a01e666a9ae23b96d2b9fe9b9758243cdfbe750"
     },
     "dlworrell/engineering-docs-toolkit": {
       "reviewed": "954a0e0da16dec377e505daf451fe14cf1b6277f"
