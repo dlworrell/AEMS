@@ -29,7 +29,7 @@ Requires:
 - authenticated `gh`
 - `uv`; the scripts use only the standard library, so `python3` also works
 - target repository root as cwd
-- skill-root-relative script paths, for example `scripts/fetch_pr_checks.py`
+- the path to this skill in front of every `scripts/` path below, because the commands run from the repository root. For example, if the skill is in `.agents/skills/iterate-pr/`, run `uv run .agents/skills/iterate-pr/scripts/fetch_pr_checks.py`
 
 ## Bundled Scripts
 
@@ -37,10 +37,18 @@ Requires:
 |--------|-----|--------|
 | `scripts/fetch_pr_checks.py` | `uv run scripts/fetch_pr_checks.py [--pr NUMBER]` | JSON: `pr`, `summary`, `checks`, failure snippets |
 | `scripts/fetch_pr_feedback.py` | `uv run scripts/fetch_pr_feedback.py [--pr NUMBER]` | JSON buckets: `high`, `medium`, `low`, `bot`, `resolved` |
-| `scripts/monitor_pr_checks.py` | `uv run scripts/monitor_pr_checks.py [--pr NUMBER]` | terminal marker plus tab-separated checks |
+| `scripts/monitor_pr_checks.py` | `uv run scripts/monitor_pr_checks.py [--pr NUMBER]` | terminal marker plus tab-separated checks; options below |
 | `scripts/reply_to_thread.py` | `uv run scripts/reply_to_thread.py THREAD_ID BODY [...]` | JSON reply results |
 
 Check summary fields include `failed`, `pending`, `actionable_pending`, and `human_gate_pending`.
+
+Monitor options:
+
+| Option | Default | Meaning |
+|--------|---------|---------|
+| `--poll-seconds` | 30 | time between looks while checks are pending |
+| `--no-checks-seconds` | 15 | time between looks while no check has registered |
+| `--no-checks-timeout-seconds` | 180 | the grace period: how long to wait for a first check |
 
 Monitor markers:
 - `ALL_CHECKS_PASSED`
@@ -214,4 +222,4 @@ These return 100 items a page; add `&page=2` and so on until a page is short. RE
 
 Adapted from [`iterate-pr` in getsentry/skills](https://github.com/getsentry/skills/tree/6bc9c0e/skills/iterate-pr), copyright 2025 Functional Software, Inc. dba Sentry, under the Apache License 2.0 in [LICENSE](LICENSE). The rest of this repository is MIT.
 
-Changes: this document gained the ground rules, REST fallback, and the sections this repository requires; `scripts/fetch_pr_feedback.py` recognizes Capy and bold severity labels. The other scripts are unmodified.
+Changes: this document gained the ground rules, REST fallback, and the sections this repository requires; `scripts/fetch_pr_feedback.py` recognizes Capy and bold severity labels, and accepts comments from deleted accounts. `scripts/test_fetch_pr_feedback.py` tests those changes. `scripts/fetch_pr_checks.py` has one comment corrected. The other scripts are unmodified.

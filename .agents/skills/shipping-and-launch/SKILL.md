@@ -52,7 +52,7 @@ Ship with confidence. The goal is not just to deploy — it's to deploy safely, 
 
 - [ ] Keyboard navigation works for all interactive elements
 - [ ] Screen reader can convey page content and structure
-- [ ] Color contrast meets WCAG 2.1 AA (4.5:1 for text)
+- [ ] Color contrast meets WCAG 2.2 AA (4.5:1 for text)
 - [ ] Focus management correct for modals and dynamic content
 - [ ] Error messages are descriptive and associated with form fields
 - [ ] No accessibility warnings in axe-core or Lighthouse
@@ -149,6 +149,7 @@ Use these thresholds to decide whether to advance, hold, or roll back at each st
 | P95 latency | Within 20% of baseline | 20-50% above baseline | >50% above baseline |
 | Client JS errors | No new error types | New errors at <0.1% of sessions | New errors at >0.1% of sessions |
 | Business metrics | Neutral or positive | Decline <5% (may be noise) | Decline >5% |
+| Error budget burn rate | At or below the baseline pace | Faster than the baseline pace | Budget exhausted |
 
 ### When to Roll Back
 
