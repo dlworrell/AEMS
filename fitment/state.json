@@ -122,7 +122,7 @@
     "dlworrell/AEMS:fitment:ecad36ecca1ac98628fa3ea9e4422e6b6bca73b7": "failure:Not ready for release:e77e252a8413",
     "dlworrell/AEMS:fitment:f1d473064c8b2a512f849716e187ca488d437d88": "success:Ready for release:12592e87933a",
     "dlworrell/AEMS:fitment:f45f3760beaf63b64bef936284df1c58579086a6": "success:Ready for release:de75c58e63b7",
-    "dlworrell/AEMS:fitment:fa43123a26ea0bcc51f099783b66e2b2bed05d42": "success:Ready for release:9c1444ead5b9",
+    "dlworrell/AEMS:fitment:fa43123a26ea0bcc51f099783b66e2b2bed05d42": "failure:Not ready for release:0605a506dfff",
     "dlworrell/AES:fitment/source:2034933d2aba788161d0f75bfcc1d026616dae19": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:fe2a97dfb2db",
     "dlworrell/AES:fitment/source:24135d0a944c576d1a7c5fff79998b6bc359d1f4": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:41e6c646cf15",
     "dlworrell/AES:fitment/source:2681b533603a35d2f7514618f8a19f2355fe825c": "success:fitment \u2192 main is the ADR-0013 promotion path:b96b8a2cdbc8",
