@@ -363,6 +363,7 @@
     "dlworrell/atarix:fitment/source:31ed65bef6c0809d29c461062756a06188c6c762": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:36de45a80144",
     "dlworrell/atarix:fitment/source:3258af9971bb5bbf07c81a1fcd1c254042f23bbc": "success:fitment \u2192 main is the ADR-0013 promotion path:adaaea54cdf3",
     "dlworrell/atarix:fitment/source:4207fabb658a638dea3f32e2c9d9dd0676886e41": "success:fitment \u2192 main is the ADR-0013 promotion path:702f2ae72e72",
+    "dlworrell/atarix:fitment/source:4494bbdc26ac1e872d70b40fa2eeac9361644100": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:3832c9818674",
     "dlworrell/atarix:fitment/source:48c65f9b58f8dd7292cd6fcccbeb73d638529690": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:8f1b66ba73e7",
     "dlworrell/atarix:fitment/source:5126fe3f47d8cd08a92ef0a0ce883fc1e5c3e90d": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:c5a5fb06521f",
     "dlworrell/atarix:fitment/source:5bf3e512c75122c52bcee837078e04fc6c1d3aa4": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:55c69b4f131f",
@@ -412,6 +413,7 @@
     "dlworrell/atarix:fitment:961bd3f6d626faa1dc497aec63a25ee49000a9bf": "success:Ready for release:bc418730b957",
     "dlworrell/atarix:fitment:a5f7b0cb266b20695ece6ad7010b786762e87479": "failure:Not ready for release:173343596f18",
     "dlworrell/atarix:fitment:a73f71f2a0ea236992d480dd0310e0c79a24b17c": "success:Ready for release:9719bc16bfdf",
+    "dlworrell/atarix:fitment:b9c55d7634a36b85867fd3d09057cac2af642089": "success:Ready for release:abd644fe84ba",
     "dlworrell/atarix:fitment:c114d5baf56db06fb349f08f70283ec98f05f4f3": "success:Ready for release:e59eab77b171",
     "dlworrell/atarix:fitment:c2e612676fddf96c086f4099a446be26645322af": "success:Ready for release:7f0e642b1b88",
     "dlworrell/atarix:fitment:e245ca32b0f02b0354b11101f9ca0670cc14d2fb": "success:Ready for release:6c1da80d8c7a",
@@ -741,9 +743,6 @@
       "reviewed": "55c29a8e1f54921d7af82c3d46be2b3043703aea"
     },
     "dlworrell/atarix": {
-      "pending_compare": "https://github.com/dlworrell/atarix/compare/e9a62ad3a5108f52c292ab04cb81d603d46e1c8e...b9c55d7634a36b85867fd3d09057cac2af642089",
-      "pending_findings": [],
-      "pending_followups": {},
       "reviewed": "b9c55d7634a36b85867fd3d09057cac2af642089"
     },
     "dlworrell/code-noodling": {
