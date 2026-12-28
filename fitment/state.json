@@ -122,6 +122,7 @@
     "dlworrell/AEMS:fitment:f45f3760beaf63b64bef936284df1c58579086a6": "success:Ready for release:de75c58e63b7",
     "dlworrell/AES:fitment/source:2034933d2aba788161d0f75bfcc1d026616dae19": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:fe2a97dfb2db",
     "dlworrell/AES:fitment/source:24135d0a944c576d1a7c5fff79998b6bc359d1f4": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:41e6c646cf15",
+    "dlworrell/AES:fitment/source:2681b533603a35d2f7514618f8a19f2355fe825c": "success:fitment \u2192 main is the ADR-0013 promotion path:b96b8a2cdbc8",
     "dlworrell/AES:fitment/source:2919ac4b5ec9885e92147098440736e8d351f38d": "success:fitment \u2192 main is the ADR-0013 promotion path:3ebcb1371449",
     "dlworrell/AES:fitment/source:448262a37fc1d87752dfe2a481fa51523bbaef3b": "success:fitment \u2192 main is the ADR-0013 promotion path:f0a08bd79c1a",
     "dlworrell/AES:fitment/source:49bf79a277047eab46cf53f7a3163d0c5720d26c": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:fa5a23d65d6e",
@@ -694,7 +695,23 @@
       "reviewed": "325e729a5c98c9f37a0101d454db334d36f13e9e"
     },
     "dlworrell/AES": {
-      "reviewed": "e7a4c30b62f2fa6a95d5b0b685f3c0fc25bf7d90"
+      "pending_compare": "https://github.com/dlworrell/AES/compare/e7a4c30b62f2fa6a95d5b0b685f3c0fc25bf7d90...2681b533603a35d2f7514618f8a19f2355fe825c",
+      "pending_findings": [],
+      "pending_followups": {
+        ".agents/README.md": 71,
+        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 71,
+        ".agents/skills/frontend-ui-engineering/SKILL.md": 71,
+        ".agents/skills/interview-me/SKILL.md": 71,
+        ".agents/skills/iterate-pr/SKILL.md": 71,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 71,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 71,
+        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 71,
+        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 71,
+        ".agents/skills/shipping-and-launch/SKILL.md": 71,
+        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 71,
+        ".agents/skills/spec-driven-development/SKILL.md": 71
+      },
+      "reviewed": "2681b533603a35d2f7514618f8a19f2355fe825c"
     },
     "dlworrell/Catylist": {
       "reviewed": "a7a68ce9a125c9151e05fb491973005569e27652"
