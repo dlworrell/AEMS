@@ -293,6 +293,7 @@
     "dlworrell/P0:fitment/source:0ac8e6f0f1c589f9d739b0a4e3a4181568db36f7": "success:fitment \u2192 main is the ADR-0013 promotion path:6c95faffbcc4",
     "dlworrell/P0:fitment/source:2298f874897c8007b0218e432d8b3bbe931f0d8f": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:1b891c64ed40",
     "dlworrell/P0:fitment/source:233128edbf66e10f6e5ae1a0df46de4903c95457": "success:fitment \u2192 main is the ADR-0013 promotion path:5694e364e6b3",
+    "dlworrell/P0:fitment/source:2ac3b785e02b0291bd7c76de6f1b78a6f044928f": "success:fitment \u2192 main is the ADR-0013 promotion path:e7425faa7890",
     "dlworrell/P0:fitment/source:2bcaef65975024f0224cfa7e188a4ecbee8e7fbc": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:1964c332e9d7",
     "dlworrell/P0:fitment/source:434fa0cf3c89541ffa4d144c07d6663342c41650": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:819393bfdbdd",
     "dlworrell/P0:fitment/source:79bde8eeb248057f02e049d42c126da52a0d70d3": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:809f0f56c614",
@@ -309,6 +310,7 @@
     "dlworrell/P0:fitment/source:ee36f5d8b6d76ca462c2f15d8c8b23c58c929c7d": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:1da655648430",
     "dlworrell/P0:fitment:0ac8e6f0f1c589f9d739b0a4e3a4181568db36f7": "success:Ready for release:73829f5cc03e",
     "dlworrell/P0:fitment:233128edbf66e10f6e5ae1a0df46de4903c95457": "success:Ready for release:d5a7075bdffa",
+    "dlworrell/P0:fitment:2ac3b785e02b0291bd7c76de6f1b78a6f044928f": "success:Ready for release:c16c363c8be1",
     "dlworrell/P0:fitment:4f3d5c962cc9cc3c7d5ed4910b3f3023f79eb7de": "success:Ready for release:ccc6aa550a56",
     "dlworrell/P0:fitment:a87e00f68b272f5bcdab745c21385bcf7b557ac0": "success:Ready for release:d58ac16af395",
     "dlworrell/P0:fitment:ae6fddaabfda93760d5f5342bbee4c7b97a3d653": "success:Ready for release:bb5aa2d57dd7",
@@ -716,22 +718,6 @@
       "reviewed": "266c78cc9cd2843c90e90cdcd52354fa20479700"
     },
     "dlworrell/P0": {
-      "pending_compare": "https://github.com/dlworrell/P0/compare/ae6fddaabfda93760d5f5342bbee4c7b97a3d653...2ac3b785e02b0291bd7c76de6f1b78a6f044928f",
-      "pending_findings": [],
-      "pending_followups": {
-        ".agents/README.md": 43,
-        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 43,
-        ".agents/skills/frontend-ui-engineering/SKILL.md": 43,
-        ".agents/skills/interview-me/SKILL.md": 43,
-        ".agents/skills/iterate-pr/SKILL.md": 43,
-        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 43,
-        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 43,
-        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 43,
-        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 43,
-        ".agents/skills/shipping-and-launch/SKILL.md": 43,
-        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 43,
-        ".agents/skills/spec-driven-development/SKILL.md": 43
-      },
       "reviewed": "2ac3b785e02b0291bd7c76de6f1b78a6f044928f"
     },
     "dlworrell/Rocket_demo": {
