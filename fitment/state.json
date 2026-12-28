@@ -713,7 +713,29 @@
   },
   "repos": {
     "dlworrell/AEMS": {
-      "reviewed": "325e729a5c98c9f37a0101d454db334d36f13e9e"
+      "pending_compare": "https://github.com/dlworrell/AEMS/compare/325e729a5c98c9f37a0101d454db334d36f13e9e...fa43123a26ea0bcc51f099783b66e2b2bed05d42",
+      "pending_findings": [
+        {
+          "detail": "The workflow comment says \"the script never prints which alerts exist\". docs/engineering/security-alerts.md says the log never says \"which kind of alert is open\". `check()` breaks that promise. It prints the issue result together with the names of the other kinds (`result = f\"issue {sync_issue(...)}\"`, then `result += f\"; no results from: {', '.join(off)}\"` and `; could not read: ...`). Suppose code scanning and Dependabot are off and secret scanning has an open alert. The public log then reads `issue opened; no results from: code scanning, Dependabot`, which shows that a secret scanning alert is open. `test_each_kind_of_alert_opens_the_same_issue` only checks that output is the same when every other kind is readable and clear, so it does not catch this.",
+          "file": "scripts/security_alerts.py",
+          "kind": "defect",
+          "remedy": "Remove the inference. Do not print the off and unreadable kind names when an alert is open, or only name them when every readable kind is clear. Alternatively, state plainly in docs/engineering/security-alerts.md and the module docstring that the kind can be worked out by elimination. Add a test with two kinds off and one open that checks the log does not let a reader identify the open kind.",
+          "severity": "major",
+          "title": "Public log can reveal which alert kind is open by elimination"
+        },
+        {
+          "detail": "The `scripts/security_alerts.py` docstring documents `2 unusable configuration or GitHub error before the first repository`. `main()` returns 2 when `load_repositories` or `/installation/repositories` raises. No test covers this. Every `run_check` call writes a valid config and the fake installation listing always succeeds.",
+          "file": "tests/test_security_alerts.py",
+          "kind": "test",
+          "remedy": "Add a test that passes an invalid or missing config file, and one where `get_all('/installation/...')` raises `GitHubError`. Each should assert exit code 2 and an `error:` line on stderr.",
+          "severity": "minor",
+          "title": "Exit code 2 path (bad config or installation read) is not tested"
+        }
+      ],
+      "pending_followups": {
+        "tests/test_fitment_cycle.py": 278
+      },
+      "reviewed": "fa43123a26ea0bcc51f099783b66e2b2bed05d42"
     },
     "dlworrell/AES": {
       "reviewed": "2681b533603a35d2f7514618f8a19f2355fe825c"
