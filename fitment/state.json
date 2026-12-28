@@ -726,7 +726,38 @@
       "reviewed": "55c29a8e1f54921d7af82c3d46be2b3043703aea"
     },
     "dlworrell/atarix": {
-      "reviewed": "185a2fb53b0149766d3d86161635acbf7f55f485"
+      "pending_compare": "https://github.com/dlworrell/atarix/compare/185a2fb53b0149766d3d86161635acbf7f55f485...e9a62ad3a5108f52c292ab04cb81d603d46e1c8e",
+      "pending_findings": [
+        {
+          "detail": "The patch rewrites the lead-in to Kernel Entry, but the unchanged line under it still reads \"X/Y should identify the Boot Information Block pointer according to the boot-firmware document.\" In this same range, boot-firmware-architecture-v1.md is marked \"Superseded by Boot Sequence v1, which now holds ... the kernel image header and the hand-off conditions.\" ATX-SPEC-022 was likewise repointed to boot-sequence-v1.md. ABI v1 now sends readers to a record kept only as a first draft.",
+          "file": "docs/specifications/abi-v1.md",
+          "kind": "documentation",
+          "remedy": "Replace \"the boot-firmware document\" with a link to boot-sequence-v1.md, or to the Boot Information Block v1 specification, so the hand-off reference points at the current owner.",
+          "severity": "minor",
+          "title": "Kernel Entry still defers to the now-superseded boot-firmware document"
+        }
+      ],
+      "pending_followups": {
+        ".agents/README.md": 205,
+        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 205,
+        ".agents/skills/frontend-ui-engineering/SKILL.md": 205,
+        ".agents/skills/interview-me/SKILL.md": 205,
+        ".agents/skills/iterate-pr/SKILL.md": 205,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 205,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 205,
+        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 205,
+        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 205,
+        ".agents/skills/shipping-and-launch/SKILL.md": 205,
+        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 205,
+        ".agents/skills/spec-driven-development/SKILL.md": 205,
+        "docs/README.md": 209,
+        "docs/architecture/capability-model.md": 209,
+        "docs/hardware/cpu-card-architecture-v1.md": 209,
+        "docs/specifications/discovery-rom-format-v1.md": 209,
+        "tests/test_check_doc_index.py": 212,
+        "tools/check-doc-index.py": 212
+      },
+      "reviewed": "e9a62ad3a5108f52c292ab04cb81d603d46e1c8e"
     },
     "dlworrell/code-noodling": {
       "reviewed": "dde7a34c192de912f4e4077f1086080a5f65825b"
