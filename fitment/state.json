@@ -764,7 +764,23 @@
       "reviewed": "db2008d4b2fa7b4c11da79c37623f042188304fe"
     },
     "dlworrell/repo_templates": {
-      "reviewed": "e27be634860a56f679a9e0f144198f49476d97c1"
+      "pending_compare": "https://github.com/dlworrell/repo_templates/compare/e27be634860a56f679a9e0f144198f49476d97c1...a3aff6b85e6d61b6bd8b3446f354a02220cb23f4",
+      "pending_findings": [],
+      "pending_followups": {
+        ".agents/README.md": 54,
+        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 54,
+        ".agents/skills/frontend-ui-engineering/SKILL.md": 54,
+        ".agents/skills/interview-me/SKILL.md": 54,
+        ".agents/skills/iterate-pr/SKILL.md": 54,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 54,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 54,
+        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 54,
+        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 54,
+        ".agents/skills/shipping-and-launch/SKILL.md": 54,
+        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 54,
+        ".agents/skills/spec-driven-development/SKILL.md": 54
+      },
+      "reviewed": "a3aff6b85e6d61b6bd8b3446f354a02220cb23f4"
     }
   },
   "schema": "aems.fitment-state.v1"
