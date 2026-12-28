@@ -75,7 +75,7 @@ import { realpath, readFile } from 'node:fs/promises';
 import { resolve, relative, isAbsolute, join, sep } from 'node:path';
 
 const ALLOWED_ROOTS = ['/var/lib/myapp/sessions']; // an allowlist, not a pattern
-const MIN_DEPTH = 1;                               // so a root is never the target
+const MIN_DEPTH = 1;                               // levels below a root; 2 also protects its direct children
 
 async function resolveDeletable(candidate: string, expectedOwner: string) {
   const target = await realpath(resolve(candidate)); // symlinks resolved BEFORE the check
@@ -85,7 +85,7 @@ async function resolveDeletable(candidate: string, expectedOwner: string) {
   const inRoot = roots.some((root) => {
     const rel = relative(root, target);
     // `rel === '..'` / `'../'` only — a plain `startsWith('..')` would also
-    // reject a legitimate child named `..cache`.
+    // reject a legitimate child named `..cache`. `rel === ''` is the root itself.
     if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return false;
     return rel.split(sep).length >= MIN_DEPTH;
   });
