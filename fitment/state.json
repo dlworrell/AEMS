@@ -361,6 +361,7 @@
     "dlworrell/atarix:fitment/source:4207fabb658a638dea3f32e2c9d9dd0676886e41": "success:fitment \u2192 main is the ADR-0013 promotion path:702f2ae72e72",
     "dlworrell/atarix:fitment/source:48c65f9b58f8dd7292cd6fcccbeb73d638529690": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:8f1b66ba73e7",
     "dlworrell/atarix:fitment/source:5126fe3f47d8cd08a92ef0a0ce883fc1e5c3e90d": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:c5a5fb06521f",
+    "dlworrell/atarix:fitment/source:5bf3e512c75122c52bcee837078e04fc6c1d3aa4": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:55c69b4f131f",
     "dlworrell/atarix:fitment/source:5ed211f73ad72e4f92065f44b693efa3dec8089d": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:c5ccb7f6dd7e",
     "dlworrell/atarix:fitment/source:6027d8f24eef4844ad6527dda64b4b7f70337c91": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:76b23e6e1329",
     "dlworrell/atarix:fitment/source:666e32d86c3812d51867877e65ec5969e033fbe9": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:88f258b8a99a",
@@ -386,6 +387,7 @@
     "dlworrell/atarix:fitment/source:e245ca32b0f02b0354b11101f9ca0670cc14d2fb": "success:fitment \u2192 main is the ADR-0013 promotion path:6d86f5524f8d",
     "dlworrell/atarix:fitment/source:e2ca8e91a3e3367ddf81000105b48fd4e690657a": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:8d381341f8b9",
     "dlworrell/atarix:fitment/source:e5a3224094bc361250a2b0c87d6270328acca942": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:76b23e6e1329",
+    "dlworrell/atarix:fitment/source:e9a62ad3a5108f52c292ab04cb81d603d46e1c8e": "success:fitment \u2192 main is the ADR-0013 promotion path:8e059a52fcf4",
     "dlworrell/atarix:fitment/source:ea5e0508f24a098886cd434f0161249ab0801b3c": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:044ea6c344e5",
     "dlworrell/atarix:fitment/source:ea7d10d404ce287eabdf794cda5f83b03ad8a5f4": "success:fitment \u2192 main is the ADR-0013 promotion path:b5592d139d13",
     "dlworrell/atarix:fitment/source:f47073266edb241e14aad24559f853c030f63f11": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:c5a5fb06521f",
@@ -409,6 +411,7 @@
     "dlworrell/atarix:fitment:c2e612676fddf96c086f4099a446be26645322af": "success:Ready for release:7f0e642b1b88",
     "dlworrell/atarix:fitment:e245ca32b0f02b0354b11101f9ca0670cc14d2fb": "success:Ready for release:6c1da80d8c7a",
     "dlworrell/atarix:fitment:e820eb4e30c962f35fd998263a6451fd30b5fe00": "failure:Not ready for release:1fbd3956d454",
+    "dlworrell/atarix:fitment:e9a62ad3a5108f52c292ab04cb81d603d46e1c8e": "success:Ready for release:195f0a519ebf",
     "dlworrell/atarix:fitment:ea7d10d404ce287eabdf794cda5f83b03ad8a5f4": "success:Ready for release:a36c993446fb",
     "dlworrell/atarix:fitment:eaa04cd9a586bb21106042320f279f372ac79c2f": "failure:Not ready for release:e77e252a8413",
     "dlworrell/code-noodling:fitment/source:0ce2d289726dbddfa240d9fbe0b1ac629179bf4e": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:b60674edd71e",
@@ -726,37 +729,6 @@
       "reviewed": "55c29a8e1f54921d7af82c3d46be2b3043703aea"
     },
     "dlworrell/atarix": {
-      "pending_compare": "https://github.com/dlworrell/atarix/compare/185a2fb53b0149766d3d86161635acbf7f55f485...e9a62ad3a5108f52c292ab04cb81d603d46e1c8e",
-      "pending_findings": [
-        {
-          "detail": "The patch rewrites the lead-in to Kernel Entry, but the unchanged line under it still reads \"X/Y should identify the Boot Information Block pointer according to the boot-firmware document.\" In this same range, boot-firmware-architecture-v1.md is marked \"Superseded by Boot Sequence v1, which now holds ... the kernel image header and the hand-off conditions.\" ATX-SPEC-022 was likewise repointed to boot-sequence-v1.md. ABI v1 now sends readers to a record kept only as a first draft.",
-          "file": "docs/specifications/abi-v1.md",
-          "kind": "documentation",
-          "remedy": "Replace \"the boot-firmware document\" with a link to boot-sequence-v1.md, or to the Boot Information Block v1 specification, so the hand-off reference points at the current owner.",
-          "severity": "minor",
-          "title": "Kernel Entry still defers to the now-superseded boot-firmware document"
-        }
-      ],
-      "pending_followups": {
-        ".agents/README.md": 205,
-        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 205,
-        ".agents/skills/frontend-ui-engineering/SKILL.md": 205,
-        ".agents/skills/interview-me/SKILL.md": 205,
-        ".agents/skills/iterate-pr/SKILL.md": 205,
-        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 205,
-        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 205,
-        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 205,
-        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 205,
-        ".agents/skills/shipping-and-launch/SKILL.md": 205,
-        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 205,
-        ".agents/skills/spec-driven-development/SKILL.md": 205,
-        "docs/README.md": 209,
-        "docs/architecture/capability-model.md": 209,
-        "docs/hardware/cpu-card-architecture-v1.md": 209,
-        "docs/specifications/discovery-rom-format-v1.md": 209,
-        "tests/test_check_doc_index.py": 212,
-        "tools/check-doc-index.py": 212
-      },
       "reviewed": "e9a62ad3a5108f52c292ab04cb81d603d46e1c8e"
     },
     "dlworrell/code-noodling": {
