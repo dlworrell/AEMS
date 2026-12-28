@@ -561,7 +561,7 @@
     "dlworrell/engineering-docs-toolkit:fitment:954a0e0da16dec377e505daf451fe14cf1b6277f": "success:Ready for release:4e6b0fc99cbb",
     "dlworrell/engineering-docs-toolkit:fitment:c06b69c47b92c1d582ea2a6e1b8159c10a67160d": "success:Ready for release:ace257313fa8",
     "dlworrell/engineering-docs-toolkit:fitment:c242c06ec10771efe754f8a48448411b67a9c8ee": "success:Ready for release:15143c6d6025",
-    "dlworrell/engineering-docs-toolkit:fitment:f62fa6534755edb7ebced41734f8311b2069b9bc": "success:Ready for release:c82fc1b5bb53",
+    "dlworrell/engineering-docs-toolkit:fitment:f62fa6534755edb7ebced41734f8311b2069b9bc": "success:Ready for release:b0e6ec2658d2",
     "dlworrell/evo:fitment/source:062fab15514906b8b055f853121c84ce9d254bfe": "success:fitment \u2192 main is the ADR-0013 promotion path:5323cb9e0393",
     "dlworrell/evo:fitment/source:0804e0237a15ef4ffca98a94c3005f1bf63a4505": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:950227a7b62a",
     "dlworrell/evo:fitment/source:0d4329126cc6206ff3c9f08b5f2b9d68628f6ddf": "failure:Pull requests into main come from fitment, not dependabot/npm_and_yarn/rea/third_party/wakaru/playground/npm_and_yarn-b2780cee02:32a57e99cc88",
