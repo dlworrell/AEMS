@@ -766,7 +766,38 @@
       "reviewed": "e641a198d1c16bf0c1af84dec0189e764f37c713"
     },
     "dlworrell/herkules-1934-english": {
-      "reviewed": "e0d5fd30a6e12711a1a945d1e9f73fb69722b2bf"
+      "pending_compare": "https://github.com/dlworrell/herkules-1934-english/compare/e0d5fd30a6e12711a1a945d1e9f73fb69722b2bf...5fa0aa14b82b8ec33977d79f666ee6a851950ee7",
+      "pending_findings": [
+        {
+          "detail": "`was_read` applies one joint to the whole text: `text.lower().replace(\"-\\n\", joint) for joint in (\"\", \"-\")`. A term broken twice, once inside a word and once at its own hyphen (e.g. \"atmos-\\nf\u00e4r-\\n\u00f6vertryck\"), becomes \"atmosf\u00e4r\u00f6vertryck\" or \"atmos-f\u00e4r-\u00f6vertryck\". Neither matches the stem \"atmosf\u00e4r-\u00f6vertryck\", so the term is reported as unread. The new test covers each kind of split on its own (\"Atmosf\u00e4r-\\n\u00f6vertryck\", \"atmos-\\nf\u00e4r-\u00f6vertryck\") but not both in the same term.",
+          "file": "build/scripts/check_chapter.py",
+          "kind": "defect",
+          "remedy": "Match the stem with each hyphen in it allowing an optional line break (e.g. a regex where '-' becomes '-\\n?' and each other character may be followed by an optional '-\\n'). Alternatively, document the limitation in the docstring. Either way, add the double-split case to `test_a_term_split_at_the_end_of_a_line_is_read`.",
+          "severity": "minor",
+          "title": "was_read misses a term split both inside a word and at its hyphen"
+        }
+      ],
+      "pending_followups": {
+        ".agents/README.md": 34,
+        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 34,
+        ".agents/skills/frontend-ui-engineering/SKILL.md": 34,
+        ".agents/skills/interview-me/SKILL.md": 34,
+        ".agents/skills/iterate-pr/SKILL.md": 34,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 34,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 34,
+        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 34,
+        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 34,
+        ".agents/skills/shipping-and-launch/SKILL.md": 34,
+        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 34,
+        ".agents/skills/spec-driven-development/SKILL.md": 34,
+        "MIGRATION.md": 38,
+        "README.md": 38,
+        "build/scripts/check_chapter.py": 38,
+        "docs/P1_PILOT_QUALITY_REVIEW.md": 38,
+        "source/original/README.md": 38,
+        "tests/test_check_chapter.py": 38
+      },
+      "reviewed": "5fa0aa14b82b8ec33977d79f666ee6a851950ee7"
     },
     "dlworrell/openCUDA": {
       "reviewed": "db2008d4b2fa7b4c11da79c37623f042188304fe"
