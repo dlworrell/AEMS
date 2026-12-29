@@ -556,6 +556,7 @@
     "dlworrell/engineering-docs-toolkit:fitment/source:49feee8be79f0d970ea605310ef0bd3cdaec6974": "success:fitment \u2192 main is the ADR-0013 promotion path:377b1bd4ab13",
     "dlworrell/engineering-docs-toolkit:fitment/source:4bd93ce92f1899ee35b1659e5e81033f194a922e": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:fa5a23d65d6e",
     "dlworrell/engineering-docs-toolkit:fitment/source:69c02abf3e633677c6e82b833ccb4abcae2ddc89": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:1b891c64ed40",
+    "dlworrell/engineering-docs-toolkit:fitment/source:74b5aaeb13cafb73c3ee1d3770744cb37fcb6d28": "success:fitment \u2192 main is the ADR-0013 promotion path:91c9a00666c0",
     "dlworrell/engineering-docs-toolkit:fitment/source:78ba9c5f183f7efe09d9fed566eb055c776b9395": "success:fitment \u2192 main is the ADR-0013 promotion path:6385788b88f9",
     "dlworrell/engineering-docs-toolkit:fitment/source:7cbe7c488f93c7fc70ecd6804bfea553149cb14a": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:b75013b43c68",
     "dlworrell/engineering-docs-toolkit:fitment/source:7fac35b00d8b73f7f484c59c4283e4754731b726": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:f4db23c2cecd",
@@ -572,6 +573,7 @@
     "dlworrell/engineering-docs-toolkit:fitment:1c088ef62e51ff9c0ad71cc2391bbdd6f9d2d0bf": "success:Ready for release:50fc5af24a85",
     "dlworrell/engineering-docs-toolkit:fitment:27f2329ba8c5f0fd6b977a962993d6ca926a39fc": "success:Ready for release:eb3cb4f1df93",
     "dlworrell/engineering-docs-toolkit:fitment:49feee8be79f0d970ea605310ef0bd3cdaec6974": "success:Ready for release:f34661212848",
+    "dlworrell/engineering-docs-toolkit:fitment:74b5aaeb13cafb73c3ee1d3770744cb37fcb6d28": "success:Ready for release:be2434d477b7",
     "dlworrell/engineering-docs-toolkit:fitment:78ba9c5f183f7efe09d9fed566eb055c776b9395": "failure:Not ready for release:f37ac4668ee7",
     "dlworrell/engineering-docs-toolkit:fitment:954a0e0da16dec377e505daf451fe14cf1b6277f": "success:Ready for release:4e6b0fc99cbb",
     "dlworrell/engineering-docs-toolkit:fitment:c06b69c47b92c1d582ea2a6e1b8159c10a67160d": "success:Ready for release:ace257313fa8",
@@ -769,9 +771,6 @@
       "reviewed": "1a01e666a9ae23b96d2b9fe9b9758243cdfbe750"
     },
     "dlworrell/engineering-docs-toolkit": {
-      "pending_compare": "https://github.com/dlworrell/engineering-docs-toolkit/compare/f62fa6534755edb7ebced41734f8311b2069b9bc...74b5aaeb13cafb73c3ee1d3770744cb37fcb6d28",
-      "pending_findings": [],
-      "pending_followups": {},
       "reviewed": "74b5aaeb13cafb73c3ee1d3770744cb37fcb6d28"
     },
     "dlworrell/evo": {
