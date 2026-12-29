@@ -758,7 +758,10 @@
       "reviewed": "55c29a8e1f54921d7af82c3d46be2b3043703aea"
     },
     "dlworrell/atarix": {
-      "reviewed": "b9c55d7634a36b85867fd3d09057cac2af642089"
+      "pending_compare": "https://github.com/dlworrell/atarix/compare/b9c55d7634a36b85867fd3d09057cac2af642089...123ba0f4a324d7f3249334fe254621930c5b0a55",
+      "pending_findings": [],
+      "pending_followups": {},
+      "reviewed": "123ba0f4a324d7f3249334fe254621930c5b0a55"
     },
     "dlworrell/code-noodling": {
       "reviewed": "1a01e666a9ae23b96d2b9fe9b9758243cdfbe750"
