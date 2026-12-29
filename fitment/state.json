@@ -769,7 +769,10 @@
       "reviewed": "1a01e666a9ae23b96d2b9fe9b9758243cdfbe750"
     },
     "dlworrell/engineering-docs-toolkit": {
-      "reviewed": "f62fa6534755edb7ebced41734f8311b2069b9bc"
+      "pending_compare": "https://github.com/dlworrell/engineering-docs-toolkit/compare/f62fa6534755edb7ebced41734f8311b2069b9bc...74b5aaeb13cafb73c3ee1d3770744cb37fcb6d28",
+      "pending_findings": [],
+      "pending_followups": {},
+      "reviewed": "74b5aaeb13cafb73c3ee1d3770744cb37fcb6d28"
     },
     "dlworrell/evo": {
       "reviewed": "e641a198d1c16bf0c1af84dec0189e764f37c713"
