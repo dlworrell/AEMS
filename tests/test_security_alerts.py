@@ -1,5 +1,6 @@
 from contextlib import redirect_stderr, redirect_stdout
 import io
+from itertools import permutations
 import json
 from pathlib import Path
 import sys
@@ -75,6 +76,34 @@ class SecurityAlertTests(unittest.TestCase):
         # Public text: it must not reveal which kind of alert is open, or anything from it.
         self.assertEqual(len(bodies), 1)
         self.assertNotIn("synthetic", bodies.pop())
+
+    def test_open_alert_with_incomplete_coverage_never_names_kinds(self):
+        cases = (
+            (("open", "off", "off"), 0, "; no results from one or more alert kinds"),
+            (("open", "off", "clear"), 0, "; no results from one or more alert kinds"),
+            (("open", "unreadable", "clear"), 1, "; could not read one or more alert kinds"),
+            (("open", "unreadable", "unreadable"), 1, "; could not read one or more alert kinds"),
+            (("open", "off", "unreadable"), 1,
+             "; no results from one or more alert kinds; could not read one or more alert kinds"),
+        )
+        for states, expected_code, suffix in cases:
+            for assignment in set(permutations(states)):
+                with self.subTest(states=states, assignment=assignment):
+                    alerts = {}
+                    for kind, state in zip(sa.KINDS.values(), assignment):
+                        alerts[kind] = {
+                            "open": [{"secret": "synthetic-value", "rule": "synthetic-rule"}],
+                            "clear": [],
+                            "off": OFF[kind],
+                            "unreadable": NO_ACCESS,
+                        }[state]
+                    gh = FakeGitHub(alerts)
+                    code, out = self.run_check(gh)
+                    self.assertEqual((code, len(gh.posts)), (expected_code, 1))
+                    self.assertEqual(out, f"- {REPO}: issue opened{suffix}\n")
+                    for name in sa.KINDS:
+                        self.assertNotIn(name, out)
+                    self.assertNotIn("synthetic", out)
 
     def test_the_secret_itself_is_never_requested(self):
         gh = FakeGitHub()
