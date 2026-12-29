@@ -36,6 +36,7 @@
     "dlworrell/AEMS:fitment/source:87bcc1ec861c4151bdad15d9a1427405e090660f": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:7998fd7cea82",
     "dlworrell/AEMS:fitment/source:925a4d6a6c9154149b266a51bb3001c597179517": "success:fitment \u2192 main is the ADR-0013 promotion path:5323cb9e0393",
     "dlworrell/AEMS:fitment/source:994e3fe643bdf402b46547a2e24ac626a84be59c": "success:fitment \u2192 main is the ADR-0013 promotion path:be48329ac76f",
+    "dlworrell/AEMS:fitment/source:9a89a9aea24be9eb40a2fbb43508b48f2ad7f4e2": "success:fitment \u2192 main is the ADR-0013 promotion path:5487a4b88ef8",
     "dlworrell/AEMS:fitment/source:9b61bd9c9b495beea2f240686e62402405d27294": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:eb0216529caf",
     "dlworrell/AEMS:fitment/source:9d14ceb00e8f7956f6118dc4fa99c6e2263efcb2": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:fe2482087748",
     "dlworrell/AEMS:fitment/source:a22b39f9c5ee5920888a6711088bb812f3c830b8": "success:fitment \u2192 main is the ADR-0013 promotion path:0acc2b9688ff",
@@ -728,7 +729,15 @@
   },
   "repos": {
     "dlworrell/AEMS": {
-      "reviewed": "fa43123a26ea0bcc51f099783b66e2b2bed05d42"
+      "pending_compare": "https://github.com/dlworrell/AEMS/compare/fa43123a26ea0bcc51f099783b66e2b2bed05d42...9a89a9aea24be9eb40a2fbb43508b48f2ad7f4e2",
+      "pending_findings": [],
+      "pending_followups": {
+        ".github/workflows/project-zero.yml": 284,
+        "docs/engineering/security-alerts.md": 284,
+        "scripts/security_alerts.py": 284,
+        "tests/test_security_alerts.py": 284
+      },
+      "reviewed": "9a89a9aea24be9eb40a2fbb43508b48f2ad7f4e2"
     },
     "dlworrell/AES": {
       "reviewed": "2681b533603a35d2f7514618f8a19f2355fe825c"
