@@ -35,6 +35,7 @@ CONFIG_SCHEMA = "aems.fitment-config.v1"
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "config" / "fitment.json"
 BOARD_TITLE = "Pipeline board"
 BOARD_LABEL = "pipeline-board"
+SECURITY_LABEL = "security-alerts"  # issues kept by security_alerts.py
 STAMP_PREFIX = "_Updated "
 RECENT_DAYS = 14
 MAX_RECENT = 10
@@ -114,6 +115,7 @@ class RepoStatus:
     problem: str | None = None
     fitment_gate: str | None = None
     history_problem: str | None = None
+    security_issue: int | None = None  # open issue kept by security_alerts.py
 
 
 def load_repositories(path: Path) -> list[str]:
@@ -257,6 +259,9 @@ def inspect_current(gh: Reader, repo: str) -> RepoStatus:
             status.fitment_gate = (f"[`{head[:12]}`](https://github.com/{repo}/commit/{head}): "
                                    + _gate_reason(repo, _ring0_check(gh, repo, head, "fitment")))
 
+    alerts = gh.get_all(f"/repos/{repo}/issues?state=open&labels={SECURITY_LABEL}&per_page=10", limit=10)
+    status.security_issue = next((i["number"] for i in alerts if "pull_request" not in i), None)
+
     releases = gh.get_all(f"/repos/{repo}/releases?per_page=1", limit=1)
     status.release = releases[0]["tag_name"] if releases else None
     return status
@@ -331,6 +336,9 @@ def render(statuses: list[RepoStatus], now: dt.datetime) -> str:
         for pr in s.stray:
             needs.append(f"- **{s.repository}** {_link(s.repository, pr['number'])} targets main directly "
                          f"({pr['author']}); route it through dev-daily or close it")
+        if s.security_issue:
+            needs.append(f"- **{s.repository}** has security alerts waiting for a decision: "
+                         f"[#{s.security_issue}](https://github.com/{s.repository}/issues/{s.security_issue})")
         if s.waiting_candidate and not s.open_candidate and not s.problem:
             detail = s.fitment_gate or "the fitment cycle opens a release candidate once fitment passes"
             needs.append(f"- **{s.repository}**: {s.waiting_candidate} commit(s) on fitment are not on "

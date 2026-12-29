@@ -119,7 +119,7 @@ def get_failed_runs(branch: str) -> list[dict[str, Any]]:
     ])
     if not isinstance(result, list):
         return []
-    # Return runs that failed or are in progress
+    # Return only the runs that failed
     return [r for r in result if r.get("conclusion") == "failure"]
 
 

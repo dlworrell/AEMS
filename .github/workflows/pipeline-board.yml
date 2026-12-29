@@ -61,6 +61,7 @@ jobs:
           owner: ${{ github.repository_owner }}
           permission-checks: read
           permission-contents: read
+          permission-issues: read
           permission-pull-requests: read
 
       - name: Build and publish the board

@@ -227,12 +227,17 @@ def detect_logaf(body: str) -> str | None:
     return None
 
 
+def login_of(item: dict[str, Any], field: str = "author") -> str:
+    """Return the login in item[field], or "" when GitHub sends null (a deleted account)."""
+    return (item.get(field) or {}).get("login") or ""
+
+
 def categorize_comment(comment: dict[str, Any], body: str) -> str:
     """Categorize a comment based on content and author.
 
     Uses LOGAF scale: high (must fix), medium (should fix), low (optional).
     """
-    author = comment.get("author", {}).get("login", "") or comment.get("user", {}).get("login", "")
+    author = login_of(comment) or login_of(comment, "user")
 
     # Info bots are skipped silently; review bots fall through to content
     # categorization so their actionable feedback is not lost.
@@ -343,7 +348,7 @@ def main():
         sys.exit(1)
 
     pr_number = pr_info["number"]
-    pr_author = pr_info.get("author", {}).get("login", "")
+    pr_author = login_of(pr_info)
 
     # Get review decision
     review_decision = pr_info.get("reviewDecision", "")
@@ -361,9 +366,9 @@ def main():
     reviews = pr_info.get("reviews", [])
     for review in reviews:
         if review.get("state") == "CHANGES_REQUESTED":
-            author = review.get("author", {}).get("login", "")
+            author = login_of(review)
             body = review.get("body", "")
-            if body and author != pr_author:
+            if body and (not author or author != pr_author):
                 item = extract_feedback_item(body, author)
                 item["type"] = "changes_requested"
                 feedback["high"].append(item)
@@ -377,11 +382,11 @@ def main():
             continue
 
         first_comment = thread["comments"]["nodes"][0]
-        author = first_comment.get("author", {}).get("login", "")
+        author = login_of(first_comment)
         body = first_comment.get("body", "")
 
         # Skip if author is PR author (self-comments)
-        if author == pr_author:
+        if author and author == pr_author:
             continue
 
         # Skip empty or very short comments
@@ -421,11 +426,11 @@ def main():
     issue_comments = get_issue_comments(owner, repo, pr_number)
 
     for comment in issue_comments:
-        author = comment.get("user", {}).get("login", "")
+        author = login_of(comment, "user")
         body = comment.get("body", "")
 
         # Skip if author is PR author
-        if author == pr_author:
+        if author and author == pr_author:
             continue
 
         # Skip empty comments
