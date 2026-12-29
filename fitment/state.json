@@ -748,7 +748,23 @@
       "reviewed": "190fcff87c086aa3ca39394ad7c4c75926458658"
     },
     "dlworrell/JAG": {
-      "reviewed": "116160d7342fb49f2492fd83f0e3da4843384c32"
+      "pending_compare": "https://github.com/dlworrell/JAG/compare/116160d7342fb49f2492fd83f0e3da4843384c32...85549e6a2de19251f46d6cdb26b920d6d72575e7",
+      "pending_findings": [],
+      "pending_followups": {
+        ".agents/README.md": 24,
+        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 24,
+        ".agents/skills/frontend-ui-engineering/SKILL.md": 24,
+        ".agents/skills/interview-me/SKILL.md": 24,
+        ".agents/skills/iterate-pr/SKILL.md": 24,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 24,
+        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 24,
+        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 24,
+        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 24,
+        ".agents/skills/shipping-and-launch/SKILL.md": 24,
+        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 24,
+        ".agents/skills/spec-driven-development/SKILL.md": 24
+      },
+      "reviewed": "85549e6a2de19251f46d6cdb26b920d6d72575e7"
     },
     "dlworrell/Just-a-Geek-LLC": {
       "reviewed": "266c78cc9cd2843c90e90cdcd52354fa20479700"
