@@ -116,6 +116,7 @@ class RepoStatus:
     fitment_gate: str | None = None
     history_problem: str | None = None
     security_issue: int | None = None  # open issue kept by security_alerts.py
+    repository_id: int | None = None  # immutable ID for evidence-ledger reconciliation
 
 
 def load_repositories(path: Path) -> list[str]:
@@ -224,7 +225,7 @@ def _promotion_status(gh: Reader, repo: str, detail: dict[str, Any], *, candidat
 
 def inspect_current(gh: Reader, repo: str) -> RepoStatus:
     meta = gh.get(f"/repos/{repo}")
-    status = RepoStatus(repository=repo, default=meta["default_branch"])
+    status = RepoStatus(repository=repo, default=meta["default_branch"], repository_id=meta.get("id"))
     main = status.default
     try:
         gh.get(f"/repos/{repo}/branches/{DAILY}")
@@ -420,7 +421,26 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--board-repository", default="dlworrell/AEMS")
     parser.add_argument("--dry-run", action="store_true", help="print the board instead of publishing it")
-    return parser.parse_args(argv)
+    parser.add_argument("--notion-plan-input", type=Path,
+                        help="with --dry-run, emit a report-only Notion run plan from local JSON evidence")
+    args = parser.parse_args(argv)
+    if args.notion_plan_input is not None and not args.dry_run:
+        parser.error("--notion-plan-input requires --dry-run")
+    return args
+
+
+def _notion_plan_input(path: Path) -> dict[str, Any]:
+    # Bound the offline evidence file before decoding it; never log its contents.
+    limit = 4 * 1024 * 1024
+    with path.open("rb") as source:
+        raw = source.read(limit + 1)
+    if len(raw) > limit:
+        raise BoardError("Notion evidence input exceeds 4 MiB")
+    data = json.loads(raw)
+    if (not isinstance(data, dict) or type(data.get("complete")) is not bool
+            or not isinstance(data.get("runs"), list) or not isinstance(data.get("existing"), list)):
+        raise BoardError("Notion evidence requires complete (boolean), runs and existing (lists)")
+    return data
 
 
 def main(argv: list[str] | None = None, *, reader: Reader | None = None, writer: Client | None = None,
@@ -429,6 +449,8 @@ def main(argv: list[str] | None = None, *, reader: Reader | None = None, writer:
     now = now or dt.datetime.now(dt.timezone.utc)
     try:
         repos = load_repositories(args.config)
+        notion_input = (_notion_plan_input(args.notion_plan_input)
+                        if args.notion_plan_input is not None else None)
         reader = reader or GitHubClient(os.environ.get("RING0_APP_TOKEN") or os.environ.get("GITHUB_TOKEN"),
                                         agent="aems-pipeline-board", timeout=REQUEST_TIMEOUT_SECONDS)
         started = time.monotonic()
@@ -454,6 +476,12 @@ def main(argv: list[str] | None = None, *, reader: Reader | None = None, writer:
                 status.history_problem = "read budget exhausted"
             except (GitHubError, OSError) as exc:
                 status.history_problem = f"unreadable ({_problem(exc)})"
+        if notion_input is not None:
+            from notion_run_plan import plan_runs
+            plan = plan_runs(statuses, notion_input["runs"], notion_input["existing"],
+                             complete=notion_input["complete"])
+            print(json.dumps(plan, indent=2, sort_keys=True))
+            return 2 if not plan["complete"] or plan["conflicts"] else 0
         body = render(statuses, now)
         if args.dry_run:
             print(body)
