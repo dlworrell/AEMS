@@ -93,10 +93,13 @@ def check(gh: Client, repository: str, dry_run: bool) -> tuple[str, bool]:
         result = f"issue {sync_issue(gh, repository, waiting, dry_run)}"
     else:
         result = "issue left as it is"
+    # When an alert is open, naming other kinds can identify it by elimination.
     if off := [name for name, state in states.items() if state == OFF]:
-        result += f"; no results from: {', '.join(off)}"
+        result += ("; no results from one or more alert kinds" if waiting
+                   else f"; no results from: {', '.join(off)}")
     if unreadable:
-        result += f"; could not read: {', '.join(unreadable)}"
+        result += ("; could not read one or more alert kinds" if waiting
+                   else f"; could not read: {', '.join(unreadable)}")
     return result, not unreadable
 
 

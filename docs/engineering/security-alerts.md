@@ -14,7 +14,10 @@ decision on every finding.
 
 These repositories and their workflow logs are public. The issue, the log and the board never say
 which kind of alert is open, how many there are, or what they are about. That is in the Security
-tab. The log does name the kinds that have no results or can't be read.
+tab. If an open alert is observed, the log reports incomplete coverage without naming
+any alert kind, so the open kind cannot be inferred from that result. When no open alert
+is observed, the log can name the kinds that have no results or can't be read. An unreadable
+kind still fails the run; it is not evidence of a clear result.
 
 ## Results
 
