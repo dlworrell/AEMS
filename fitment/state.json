@@ -695,6 +695,7 @@
     "dlworrell/openCUDA:fitment:6a33ba6ad41bda5de235fcee55e1d80e5024c9df": "success:Ready for release:c4c15bcd1117",
     "dlworrell/openCUDA:fitment:736cdba879ace9c3f7c9333bccff66df4ff69798": "success:Ready for release:97fcd810bb45",
     "dlworrell/openCUDA:fitment:7473de5ad065c898c8a9465310ffbf7ef6eb5714": "success:Ready for release:3c535b7841d6",
+    "dlworrell/openCUDA:fitment:8dfd0aeff65211807040578ef73505930ca6ed65": "success:Ready for release:d7fc543df44c",
     "dlworrell/openCUDA:fitment:afdec1a2743ccf341cca3473da3573f6e6e0c6d2": "success:Ready for release:8cf91105b829",
     "dlworrell/openCUDA:fitment:d0db5d5c0847f300801b9d3587099a5ad29d803a": "failure:Not ready for release:478b9f9635b7",
     "dlworrell/openCUDA:fitment:db2008d4b2fa7b4c11da79c37623f042188304fe": "success:Ready for release:a6e3b5232f81",
@@ -772,82 +773,6 @@
       "reviewed": "5fa0aa14b82b8ec33977d79f666ee6a851950ee7"
     },
     "dlworrell/openCUDA": {
-      "pending_compare": "https://github.com/dlworrell/openCUDA/compare/db2008d4b2fa7b4c11da79c37623f042188304fe...8dfd0aeff65211807040578ef73505930ca6ed65",
-      "pending_findings": [
-        {
-          "detail": "`_Rewriter.__init__` computes `self._source_generation = int(module.target.removeprefix(\"sm_\"))`. Targets that current nvcc emits, such as `sm_90a`, raise `ValueError` here. `lower_text` catches only `PtxError`, and `ptx/__main__.py` does not catch `ValueError`. The CLI would then print a traceback rather than the documented JSON refusal with exit status 1. I could not see `parser.py`, which is in another request, so the parser may already reject such targets.",
-          "file": "python/opencuda/ptx/lowering.py",
-          "kind": "defect",
-          "remedy": "Parse the generation with a regex such as `sm_(\\d+)[a-z]?`, or validate it in the parser and raise `PtxError`. Add a test in `python/tests/test_ptx.py` for a source with `.target sm_90a`.",
-          "severity": "minor",
-          "title": "Non-numeric .target suffix may crash lowering instead of refusing it"
-        },
-        {
-          "detail": "`_fingerprint` returns `\"sha256:\" + hashlib.sha256(...).hexdigest()`. docs/ENERGY_EVIDENCE.md says only that \"`fingerprint` is the SHA-256 of that line without the `fingerprint` field and the final newline\". A consumer such as EVO that recomputes the hash from the doc alone would compare a bare hex digest against a prefixed value.",
-          "file": "python/opencuda/energy.py",
-          "kind": "documentation",
-          "remedy": "In docs/ENERGY_EVIDENCE.md's Report section, state that the value is `sha256:` followed by the lowercase hex digest of the canonical JSON.",
-          "severity": "minor",
-          "title": "Report fingerprint carries a sha256: prefix the doc does not mention"
-        },
-        {
-          "detail": "The change adds `option(OPENCUDA_BUILD_DRIVER_PROBE \"Build the Linux Driver API tracing probe with the tests\" ON)`. docs/DRIVER_PROBE.md says only \"Build the project with tests on 64-bit Linux\". It never names the option, its default, or how to turn the probe off. docs/DEVELOPMENT.md is not in this range.",
-          "file": "CMakeLists.txt",
-          "kind": "documentation",
-          "remedy": "Name `OPENCUDA_BUILD_DRIVER_PROBE` in the Use it section of docs/DRIVER_PROBE.md, with its default and its Linux/64-bit condition. Also add it to the build options list in docs/DEVELOPMENT.md if that file lists options.",
-          "severity": "minor",
-          "title": "New OPENCUDA_BUILD_DRIVER_PROBE option is not named in the docs"
-        },
-        {
-          "detail": "The module docstring says \"The program obeys robots.txt\", but `crawl` only consults robots for followed URLs: `if follow and not allowed(url):`. Addresses in `listed` are fetched without a robots check. `test_an_address_a_person_listed_is_read_but_not_followed` confirms that `https://a.test/private/doc`, which robots.txt disallows, is fetched and recorded as `gone`. The behaviour appears intentional, but the docstring overstates it.",
-          "file": "scripts/preservation/web_inventory.py",
-          "kind": "documentation",
-          "remedy": "State in the module docstring, and in the `crawl` docstring, that addresses a person lists are fetched once even when robots.txt disallows them, and explain why. Otherwise, apply `allowed()` to listed addresses too.",
-          "severity": "minor",
-          "title": "Module docstring says robots.txt is obeyed; listed addresses bypass it"
-        },
-        {
-          "detail": "test_web_inventory.py covers `crawl`, `Robots`, `read_page`, `compare` and the delay guard. It never runs the `check` path of `main`, which filters live non-image records, counts changed and unchecked addresses, and returns `1 if changes else 0`.",
-          "file": "scripts/preservation/web_inventory.py",
-          "kind": "test",
-          "remedy": "Add a test that monkeypatches `fetch` and `time.sleep`, then runs `main(['--delay','1','check', inventory])` on a small inventory. It should assert the printed summary, exit code 1 when an address changed, and exit code 0 when an address is only unreachable.",
-          "severity": "minor",
-          "title": "The `check` subcommand and its exit codes are untested"
-        },
-        {
-          "detail": "test_hpe_repository.py tests `primary_list`, `records`, `merge`, `write_manifest` and the input guards. Nothing exercises `main`, which has three behaviours worth a test: it refuses a package list whose checksum does not match (`the package list does not match its checksum`); with `--hash` it refuses a mismatched package; and it replaces `checksum_algorithm`/`checksum` with SHA-256 and appends a note.",
-          "file": "scripts/preservation/hpe_repository.py",
-          "kind": "test",
-          "remedy": "Add a test that monkeypatches `get` (and `time.sleep`) to serve a gzipped LISTING, its repomd index and a fake package. Cover the checksum-mismatch refusal and the `--hash` rewrite to sha256.",
-          "severity": "minor",
-          "title": "The `main` flow, including list checksum and `--hash`, is untested"
-        },
-        {
-          "detail": "The file header says the probe passes each call \"unchanged\" to the real driver and \"never changes a result\". cuGetProcAddress overwrites a successful real result: `if (*address == NULL) { result = PROBE_NOT_FOUND; }`. Any symbol outside PROBE_SYMBOLS becomes error 500 even when the driver returned 0. The comment above the function explains why, but the header contradicts it. CUDA 11.3+ runtime programs fetch most entry points through cuGetProcAddress, so this limits what the probe can trace.",
-          "file": "src/probe/driver_probe.c",
-          "kind": "documentation",
-          "remedy": "Change the header to name this exception: cuGetProcAddress refuses unlisted symbols, and only Driver API programs that use the listed symbols can run under the probe. Check that docs/DRIVER_PROBE.md says the same.",
-          "severity": "minor",
-          "title": "Header says the probe never changes a result; cuGetProcAddress does"
-        },
-        {
-          "detail": "run_graph_probe.py treats stages starting with \"stream kernel launch\" as not about graphs. In stream_capture, `stream.step(target.data, 1u)` runs between cudaStreamBeginCapture and cudaStreamEndCapture. A capture-time rejection there is reported as `inconclusive` instead of `rejected`. In the other direction, `Stream::wait()` uses the stage \"cudaStreamSynchronize\" for both reference and graph work. A failure in the ordinary stream reference is therefore reported as `rejected`, which counts it against graphs.",
-          "file": "tests/cuda_graph/graph_probe.cu",
-          "kind": "defect",
-          "remedy": "Give launches made during capture a graph stage, for example \"captured kernel launch\". Give reference-path synchronisation a non-graph prefix such as \"reference:\". Update NOT_ABOUT_GRAPHS to match.",
-          "severity": "minor",
-          "title": "Failure stages misattribute graph and non-graph errors"
-        },
-        {
-          "detail": "The README says each feature runs \"20 times by default\". run_graph_probe.py also launches each feature `--repeat` (default 100) times per process and has a `--timeout` (default 60 s). The README mentions neither. It also says to run once per GPU with `--device`, but the `one_graph_per_device` feature always iterates every visible GPU, whatever `--device` is set to.",
-          "file": "tests/cuda_graph/README.md",
-          "kind": "documentation",
-          "remedy": "List `--attempts`, `--repeat` and `--timeout` with their defaults. Note that `one_graph_per_device` exercises all GPUs on every run.",
-          "severity": "minor",
-          "title": "Runner options and per-device behaviour not described"
-        }
-      ],
-      "pending_followups": {},
       "reviewed": "8dfd0aeff65211807040578ef73505930ca6ed65"
     },
     "dlworrell/repo_templates": {
