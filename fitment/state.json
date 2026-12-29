@@ -651,6 +651,7 @@
     "dlworrell/herkules-1934-english:fitment/source:134203e497af8817873845e39a21d48514069da5": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:b75013b43c68",
     "dlworrell/herkules-1934-english:fitment/source:250c57eafda9cab778b2fefd24308d7e03551f52": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:648be7358683",
     "dlworrell/herkules-1934-english:fitment/source:28d523c24e29bb979fca50690711aaa46026a569": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:648be7358683",
+    "dlworrell/herkules-1934-english:fitment/source:5fa0aa14b82b8ec33977d79f666ee6a851950ee7": "success:fitment \u2192 main is the ADR-0013 promotion path:91c9a00666c0",
     "dlworrell/herkules-1934-english:fitment/source:681110dcd01846cbd1547dc0f1b12da3f70e2472": "success:fitment \u2192 main is the ADR-0013 promotion path:5eb1a7f67007",
     "dlworrell/herkules-1934-english:fitment/source:7cb9526c47ca8af74efe5a3efca1f967a6b532a9": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:41e7e33ea918",
     "dlworrell/herkules-1934-english:fitment/source:81e7fa00fc305c28b0d52be8114786452e86ed33": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:0d94e967328f",
@@ -663,6 +664,7 @@
     "dlworrell/herkules-1934-english:fitment/source:e0d5fd30a6e12711a1a945d1e9f73fb69722b2bf": "success:fitment \u2192 main is the ADR-0013 promotion path:f85daaf50ffe",
     "dlworrell/herkules-1934-english:fitment/source:e2eb93ca4c24fadb6faecc4d84b7de1ad20b1ac9": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:3430f7c0c43a",
     "dlworrell/herkules-1934-english:fitment:0a398abcab006e5164a771843586d86b56a658cf": "success:Ready for release:faef952b3af0",
+    "dlworrell/herkules-1934-english:fitment:5fa0aa14b82b8ec33977d79f666ee6a851950ee7": "success:Ready for release:e999551f1c94",
     "dlworrell/herkules-1934-english:fitment:681110dcd01846cbd1547dc0f1b12da3f70e2472": "success:Ready for release:010038d213d0",
     "dlworrell/herkules-1934-english:fitment:8fe4c0b00a5c98cd5f63362b9d65687ded5f914b": "failure:Not ready for release:fb69cce88854",
     "dlworrell/herkules-1934-english:fitment:bd817f02b3c7541dffa9099288928f17030b03fc": "success:Ready for release:9ebc222b275b",
@@ -766,37 +768,6 @@
       "reviewed": "e641a198d1c16bf0c1af84dec0189e764f37c713"
     },
     "dlworrell/herkules-1934-english": {
-      "pending_compare": "https://github.com/dlworrell/herkules-1934-english/compare/e0d5fd30a6e12711a1a945d1e9f73fb69722b2bf...5fa0aa14b82b8ec33977d79f666ee6a851950ee7",
-      "pending_findings": [
-        {
-          "detail": "`was_read` applies one joint to the whole text: `text.lower().replace(\"-\\n\", joint) for joint in (\"\", \"-\")`. A term broken twice, once inside a word and once at its own hyphen (e.g. \"atmos-\\nf\u00e4r-\\n\u00f6vertryck\"), becomes \"atmosf\u00e4r\u00f6vertryck\" or \"atmos-f\u00e4r-\u00f6vertryck\". Neither matches the stem \"atmosf\u00e4r-\u00f6vertryck\", so the term is reported as unread. The new test covers each kind of split on its own (\"Atmosf\u00e4r-\\n\u00f6vertryck\", \"atmos-\\nf\u00e4r-\u00f6vertryck\") but not both in the same term.",
-          "file": "build/scripts/check_chapter.py",
-          "kind": "defect",
-          "remedy": "Match the stem with each hyphen in it allowing an optional line break (e.g. a regex where '-' becomes '-\\n?' and each other character may be followed by an optional '-\\n'). Alternatively, document the limitation in the docstring. Either way, add the double-split case to `test_a_term_split_at_the_end_of_a_line_is_read`.",
-          "severity": "minor",
-          "title": "was_read misses a term split both inside a word and at its hyphen"
-        }
-      ],
-      "pending_followups": {
-        ".agents/README.md": 34,
-        ".agents/skills/code-review-and-quality/references/shared/security-checklist.md": 34,
-        ".agents/skills/frontend-ui-engineering/SKILL.md": 34,
-        ".agents/skills/interview-me/SKILL.md": 34,
-        ".agents/skills/iterate-pr/SKILL.md": 34,
-        ".agents/skills/iterate-pr/scripts/fetch_pr_checks.py": 34,
-        ".agents/skills/iterate-pr/scripts/fetch_pr_feedback.py": 34,
-        ".agents/skills/iterate-pr/scripts/test_fetch_pr_feedback.py": 34,
-        ".agents/skills/security-and-hardening/references/shared/security-checklist.md": 34,
-        ".agents/skills/shipping-and-launch/SKILL.md": 34,
-        ".agents/skills/shipping-and-launch/references/shared/security-checklist.md": 34,
-        ".agents/skills/spec-driven-development/SKILL.md": 34,
-        "MIGRATION.md": 38,
-        "README.md": 38,
-        "build/scripts/check_chapter.py": 38,
-        "docs/P1_PILOT_QUALITY_REVIEW.md": 38,
-        "source/original/README.md": 38,
-        "tests/test_check_chapter.py": 38
-      },
       "reviewed": "5fa0aa14b82b8ec33977d79f666ee6a851950ee7"
     },
     "dlworrell/openCUDA": {
