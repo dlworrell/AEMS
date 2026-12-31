@@ -169,6 +169,23 @@ class SecurityAlertTests(unittest.TestCase):
         self.assertIn("failed (GitHubError 410)", out)
         self.assertNotIn("synthetic-detail", out)
 
+    def test_an_unusable_configuration_or_installation_exits_2(self):
+        unlisted = FakeGitHub({"dependabot": [{}]})
+        unlisted.get_all = lambda path, limit=1000: (_ for _ in ()).throw(NO_ACCESS)
+        with tempfile.TemporaryDirectory() as tmp:
+            good, invalid = Path(tmp) / "good.json", Path(tmp) / "invalid.json"
+            good.write_text(json.dumps({"schema": "aems.fitment-config.v1", "repositories": [REPO]}))
+            invalid.write_text("{")
+            for name, config, gh in (("missing config", Path(tmp) / "missing.json", FakeGitHub()),
+                                     ("invalid config", invalid, FakeGitHub()),
+                                     ("installation unreadable", good, unlisted)):
+                with self.subTest(name):
+                    out, err = io.StringIO(), io.StringIO()
+                    with redirect_stdout(out), redirect_stderr(err):
+                        code = sa.main(["--config", str(config)], client=gh)
+                    self.assertEqual((code, out.getvalue(), gh.gets, gh.posts), (2, "", [], []))
+                    self.assertTrue(err.getvalue().startswith("error: "))
+
 
 if __name__ == "__main__":
     unittest.main()
