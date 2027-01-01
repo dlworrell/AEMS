@@ -509,5 +509,161 @@ class PipelineBoardTests(unittest.TestCase):
         self.assertIn("dlworrell/AEMS", pb.load_repositories(pb.DEFAULT_CONFIG))
 
 
+
+
+class NotionRunPlanTests(unittest.TestCase):
+    # Source: EDT #54, exact PR head and one completed GitHub CI attempt.
+    repo = "dlworrell/engineering-docs-toolkit"
+    repo_id = 1283349505
+    head = "7cbe7c488f93c7fc70ecd6804bfea553149cb14a"
+
+    def run_record(self, **overrides):
+        record = {
+            "id": 52425092915, "run_attempt": 1, "head_sha": self.head,
+            "repository": {"id": self.repo_id, "full_name": self.repo},
+            "status": "completed", "conclusion": "success",
+            "path": ".github/workflows/ci.yml",
+        }
+        return {**record, **overrides}
+
+    def plan(self, runs, rows=(), *, complete=True, problem=None):
+        from notion_run_plan import plan_runs
+        state = pb.RepoStatus(repository=self.repo, default="main", repository_id=self.repo_id,
+                              problem=problem)
+        return plan_runs([state], runs, list(rows), complete=complete)
+
+    def test_exact_run_replay_is_a_noop_and_does_not_close_pr(self):
+        first = self.plan([self.run_record()])
+        self.assertEqual(len(first["creates"]), 1)
+        action = first["creates"][0]
+        row = action["properties"]
+        self.assertEqual(row["Run key"], "gh-actions/1283349505/52425092915/1")
+        self.assertEqual(row["Outcome"], "Completed")
+        self.assertIn(self.head, row["Validation"])
+        self.assertNotIn("Status", row)
+        self.assertNotIn("Task", row)
+        self.assertIn("not PR acceptance", row["Validation"])
+        self.assertEqual(self.plan([self.run_record()], [row])["creates"], [])
+        self.assertEqual(self.plan([self.run_record()], [row])["conflicts"], [])
+
+    def test_attempts_are_immutable_even_when_delivered_out_of_order(self):
+        newer = self.plan([self.run_record(run_attempt=2)])["creates"][0]["properties"]
+        older = self.plan([self.run_record()], [newer])
+        self.assertEqual(len(older["creates"]), 1)
+        self.assertTrue(older["creates"][0]["properties"]["Run key"].endswith("/1"))
+        self.assertNotIn("updates", older)
+
+    def test_incomplete_read_or_unreadable_repo_cannot_create(self):
+        self.assertEqual(self.plan([self.run_record()], complete=False)["creates"], [])
+        self.assertEqual(self.plan([self.run_record()], problem="read failed")["creates"], [])
+
+    def test_ambiguous_write_retry_and_duplicate_rows_do_not_create(self):
+        first = self.plan([self.run_record()])["creates"][0]["properties"]
+        self.assertEqual(self.plan([self.run_record()], [first])["creates"], [])
+        output = self.plan([self.run_record()], [first, first])
+        self.assertEqual(output["creates"], [])
+        self.assertEqual(len(output["conflicts"]), 1)
+        changed = dict(first, Outcome="Failed")
+        output = self.plan([self.run_record()], [changed])
+        self.assertEqual(output["creates"], [])
+        self.assertEqual(len(output["conflicts"]), 1)
+
+    def test_failure_cancellation_and_skipped_distinct_from_success(self):
+        for conclusion, result in (("failure", "Failed"), ("cancelled", "Cancelled"),
+                                   ("skipped", "Partial"), ("timed_out", "Failed")):
+            with self.subTest(conclusion=conclusion):
+                actual = self.plan([self.run_record(conclusion=conclusion)])["creates"][0]
+                self.assertEqual(actual["properties"]["Outcome"], result)
+
+    def test_untrusted_or_reporter_input_is_not_published(self):
+        cases = [
+            self.run_record(status="in_progress", conclusion=None),
+            self.run_record(head_sha="not a sha"),
+            self.run_record(repository={"id": 99, "full_name": self.repo}),
+            self.run_record(path=".github/workflows/pipeline-board.yml"),
+            self.run_record(conclusion="unrecognized"),
+        ]
+        for item in cases:
+            with self.subTest(item=item):
+                self.assertEqual(self.plan([item])["creates"], [])
+
+    def test_duplicate_source_events_deduplicate_or_conflict(self):
+        good = self.run_record()
+        self.assertEqual(len(self.plan([good, good])["creates"]), 1)
+        conflicting = self.plan([good, self.run_record(conclusion="failure")])
+        self.assertEqual(conflicting["creates"], [])
+        self.assertEqual(len(conflicting["conflicts"]), 1)
+
+
+
+    def test_conflicting_workflow_paths_hold_the_attempt(self):
+        normal = self.run_record()
+        other = self.run_record(path=".github/workflows/other.yml")
+        for runs in ([normal, other], [other, normal]):
+            with self.subTest(runs=runs):
+                result = self.plan(runs)
+                self.assertEqual(result["creates"], [])
+                self.assertEqual(len(result["conflicts"]), 1)
+
+    def test_reporter_collision_holds_before_exclusion(self):
+        normal = self.run_record()
+        reporter = self.run_record(path=".github/workflows/pipeline-board.yml@refs/heads/main")
+        self.assertEqual(self.plan([reporter, reporter])["creates"], [])
+        self.assertEqual(self.plan([reporter, reporter])["conflicts"], [])
+        for runs in ([normal, reporter], [reporter, normal]):
+            with self.subTest(runs=runs):
+                result = self.plan(runs)
+                self.assertEqual(result["creates"], [])
+                self.assertEqual(len(result["conflicts"]), 1)
+
+    def test_same_normalized_workflow_path_is_one_attempt(self):
+        normal = self.run_record()
+        with_ref = self.run_record(path=".github/workflows/ci.yml@refs/heads/main")
+        result = self.plan([normal, with_ref])
+        self.assertEqual(len(result["creates"]), 1)
+        self.assertEqual(result["conflicts"], [])
+
+    def test_board_dry_run_can_emit_plan_without_writer(self):
+        class WithId(FakeGitHub):
+            def get(self, path):
+                if path == f"/repos/{REPO}":
+                    return {"default_branch": "main", "id": 7}
+                return super().get(path)
+        gh = WithId()
+        record = self.run_record(repository={"id": 7, "full_name": REPO})
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / "fitment.json"
+            config.write_text(json.dumps({"schema": pb.CONFIG_SCHEMA, "repositories": [REPO]}))
+            data = Path(tmp) / "notion.json"
+            data.write_text(json.dumps({"complete": True, "runs": [record], "existing": []}))
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = pb.main(["--config", str(config), "--dry-run", "--notion-plan-input", str(data)],
+                               reader=gh, writer=gh, now=NOW)
+            self.assertEqual(code, 0, err.getvalue())
+            self.assertEqual(len(json.loads(out.getvalue())["creates"]), 1)
+            self.assertEqual((gh.posts, gh.patches), ([], []))
+
+    def test_notion_input_requires_explicit_dry_run(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+            pb.parse_args(["--notion-plan-input", "input.json"])
+        self.assertEqual(error.exception.code, 2)
+
+
+
+    def test_incomplete_existing_row_is_not_treated_as_absent(self):
+        result = self.plan([self.run_record()], [{"Outcome": "Completed"}])
+        self.assertFalse(result["complete"])
+        self.assertEqual(result["creates"], [])
+
+    def test_human_owned_values_are_not_compared_or_replaced(self):
+        row = self.plan([self.run_record()])["creates"][0]["properties"]
+        row["Next action"] = "Owner reviewing this work"
+        row["Task"] = ["linked-task"]
+        result = self.plan([self.run_record()], [row])
+        self.assertEqual(result["creates"], [])
+        self.assertEqual(result["conflicts"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
