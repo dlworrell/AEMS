@@ -48,6 +48,7 @@
     "dlworrell/AEMS:fitment/source:af6308316f7041a708508c09571d430b748fff0c": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:64f0f4ad29ef",
     "dlworrell/AEMS:fitment/source:b315f87a7fab295465eff9d9441fe88c1943f411": "success:fitment \u2192 main is the ADR-0013 promotion path:87b0777b9637",
     "dlworrell/AEMS:fitment/source:b37d31c32064151c953df12f7434a963f909230a": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:a39f75589667",
+    "dlworrell/AEMS:fitment/source:b39ea6e653cb4adb409aa0629eda6d09f6f4a8a1": "success:fitment \u2192 main is the ADR-0013 promotion path:3a1e8b646a92",
     "dlworrell/AEMS:fitment/source:b7196d2b4a11d207d854ebbe60382799179c2444": "success:dev-daily \u2192 fitment is the ADR-0013 promotion path:adaebf723535",
     "dlworrell/AEMS:fitment/source:b721e58357a62c9ef7a3f993dae9f08cc00a952a": "success:fitment \u2192 main is the ADR-0013 promotion path:4e8ef8647490",
     "dlworrell/AEMS:fitment/source:b9fb95973505659e0085f48f6d90b9e5552c1482": "success:fitment \u2192 main is the ADR-0013 promotion path:ac33b1b18d4e",
@@ -112,6 +113,7 @@
     "dlworrell/AEMS:fitment:a22b39f9c5ee5920888a6711088bb812f3c830b8": "success:Ready for release:38d64d793b16",
     "dlworrell/AEMS:fitment:a41ddbd4118336076193cd40fa7e615c71a9e70a": "success:Ready for release:f5fd0926640b",
     "dlworrell/AEMS:fitment:b315f87a7fab295465eff9d9441fe88c1943f411": "success:Ready for release:8672484b67f2",
+    "dlworrell/AEMS:fitment:b39ea6e653cb4adb409aa0629eda6d09f6f4a8a1": "success:Ready for release:a342a6dbed44",
     "dlworrell/AEMS:fitment:b721e58357a62c9ef7a3f993dae9f08cc00a952a": "success:Ready for release:d666e2616734",
     "dlworrell/AEMS:fitment:b9fb95973505659e0085f48f6d90b9e5552c1482": "success:Ready for release:b4c1ab05e745",
     "dlworrell/AEMS:fitment:c1391c25ab31de7ad50c95a3b1b1d3ad64e938d9": "failure:Not ready for release:51fc277db77c",
@@ -741,34 +743,6 @@
   },
   "repos": {
     "dlworrell/AEMS": {
-      "pending_compare": "https://github.com/dlworrell/AEMS/compare/9a89a9aea24be9eb40a2fbb43508b48f2ad7f4e2...b39ea6e653cb4adb409aa0629eda6d09f6f4a8a1",
-      "pending_findings": [
-        {
-          "detail": "`_notion_plan_input` adds a 4 MiB bound (`raise BoardError(\"Notion evidence input exceeds 4 MiB\")`) and a shape check (`complete` must be a boolean, `runs` and `existing` must be lists). `main` adds `return 2 if not plan[\"complete\"] or plan[\"conflicts\"] else 0`. The only CLI tests are `test_board_dry_run_can_emit_plan_without_writer`, which covers the success path returning 0, and `test_notion_input_requires_explicit_dry_run`. No test exercises the oversized file, a malformed document (for example `complete: \"true\"` or `runs` as an object), invalid JSON, or the exit status 2 when the plan is incomplete or has conflicts.",
-          "file": "scripts/pipeline_board.py",
-          "kind": "test",
-          "remedy": "Add tests to tests/test_pipeline_board.py that call `pb.main` with: a file just over 4 MiB; a JSON object with a non-boolean `complete` or non-list `runs`/`existing`; and evidence that yields `complete: false` or a conflict. Assert a non-zero exit, no writes (`gh.posts`, `gh.patches` empty) and, for the size case, that the file contents are not echoed.",
-          "severity": "minor",
-          "title": "--notion-plan-input refusal paths and exit code 2 are untested"
-        },
-        {
-          "detail": "`plan_runs` returns `\"skipped\"` (incremented for invalid runs and for reporter runs) and `\"unverified_repositories\"` (repositories with a `problem`, a missing ID, or a duplicate entry). The docs say the report gives \"skipped counts, and the unavailable repository list\". The tests check only `creates`, `conflicts` and `complete`. For example, `test_incomplete_read_or_unreadable_repo_cannot_create` and `test_untrusted_or_reporter_input_is_not_published` never check these fields. The double count of skipped reporter duplicates and the exclusion of duplicate repositories are therefore unverified.",
-          "file": "scripts/notion_run_plan.py",
-          "kind": "test",
-          "remedy": "In the existing untrusted-input and unreadable-repository tests, assert the expected `skipped` count and that `unverified_repositories` equals `[repo.lower()]`. Add a case with two RepoStatus entries for the same repository.",
-          "severity": "minor",
-          "title": "skipped and unverified_repositories outputs are never asserted"
-        },
-        {
-          "detail": "The new section says the output \"reports conflicts and skipped counts, and the unavailable repository list\", but the JSON key is `unverified_repositories`. It also does not list the actual output keys (`creates`, `conflicts`, `skipped`, `complete`, `unverified_repositories`). The section does not mention that `main` exits with status 2 when the plan is incomplete or has conflicts, and 0 otherwise. Anyone scripting around the dry run needs that behaviour.",
-          "file": "docs/engineering/pipeline-board.md",
-          "kind": "documentation",
-          "remedy": "List the output keys by their real names, including `unverified_repositories`. State that the command exits 2 when the input is incomplete or any conflict is found, and 0 otherwise. Note that `--notion-plan-input` is rejected without `--dry-run`.",
-          "severity": "minor",
-          "title": "Plan output keys and exit status not documented precisely"
-        }
-      ],
-      "pending_followups": {},
       "reviewed": "b39ea6e653cb4adb409aa0629eda6d09f6f4a8a1"
     },
     "dlworrell/AES": {
