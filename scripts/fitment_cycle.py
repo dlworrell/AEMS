@@ -74,6 +74,8 @@ BLOCKING = ("blocker", "major")
 LABEL_COLORS = {"fitment": "5319e7", "blocker": "b60205", "major": "d93f0b", "minor": "fbca04",
                 "documentation": "0075ca", "test": "0e8a16", "defect": "e11d21"}
 PASSING_CONCLUSIONS = frozenset({"success", "neutral", "skipped"})
+CODE_SCANNING_APP = "github-advanced-security"
+UNSCANNED_PATTERN = re.compile(r"\bconfigurations? not found\b", re.IGNORECASE)
 MAX_REVIEW_ATTEMPTS = 3  # failed model reviews of one fitment head before the cycle stops paying for retries
 
 FINGERPRINT_PATTERN = re.compile(r"<!-- fitment:fp=([0-9a-f]{16}) -->")
@@ -272,6 +274,22 @@ def ci_outcome(check_runs: list[dict[str, Any]]) -> tuple[bool, str]:
     if failed:
         return False, f"Failing: {', '.join(failed[:5])}."
     return True, f"All {len(runs)} checks passed."
+
+
+def release_outcome(check_runs: list[dict[str, Any]]) -> tuple[bool, str]:
+    """``ci_outcome`` for a release, where an incomplete CodeQL result is not a pass.
+
+    GitHub concludes ``neutral`` when a language scanned on the default branch was not
+    scanned on this commit, so its alerts are unknown. That is normal on dev-daily, where
+    only changed languages are scanned; a release needs every one.
+    """
+    passed, why = ci_outcome(check_runs)
+    gaps = [title for r in check_runs if ((r.get("app") or {}).get("slug")) == CODE_SCANNING_APP
+            and UNSCANNED_PATTERN.search(title := (r.get("output") or {}).get("title") or "")]
+    if passed and gaps:
+        return False, (f"Code scanning is incomplete ({gaps[0]}). Scan every language on `fitment`, for example "
+                       "by running the repository's security workflow on that branch.")
+    return passed, why
 
 
 def gate(ci: tuple[bool, str], blocking: list[dict[str, Any]], review: tuple[bool, str]) -> tuple[str, str, str]:
@@ -887,7 +905,7 @@ class Cycle:
         runs = commit_check_runs(self.gh, repository, head)
         blocking = [i for i in self.open_fitment_issues(repository)
                     if {l.get("name") for l in i.get("labels") or []} & set(BLOCKING)]
-        conclusion, title, summary = gate(ci_outcome(runs), blocking, review)
+        conclusion, title, summary = gate(release_outcome(runs), blocking, review)
         self.post_check(repository, head, CHECK_FITMENT, conclusion, title, summary)
         return conclusion
 
