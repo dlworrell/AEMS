@@ -251,6 +251,21 @@ class PureTests(unittest.TestCase):
         self.assertIn("Failing: Test", fc.ci_outcome([{"name": "Test", "status": "completed", "conclusion": "failure"}])[1])
         self.assertTrue(fc.ci_outcome(green("Test", "Lint")["check_runs"])[0])
 
+    def test_release_outcome_holds_on_incomplete_code_scanning(self):
+        def codeql(title, slug="github-advanced-security", conclusion="neutral"):
+            return {"name": "CodeQL", "status": "completed", "conclusion": conclusion,
+                    "app": {"slug": slug}, "output": {"title": title}}
+        tests = green("Test")["check_runs"]
+        for title in ("6 configurations not found", "1 configuration not found"):
+            runs = [*tests, codeql(title)]
+            passed, why = fc.release_outcome(runs)
+            self.assertFalse(passed)
+            self.assertIn(title, why)
+            self.assertTrue(fc.ci_outcome(runs)[0])  # dev-daily scans only changed languages
+        for run in (codeql("No new alerts", conclusion="success"), codeql(None), codeql("1 configuration not found", "other")):
+            self.assertTrue(fc.release_outcome([*tests, run])[0])
+        self.assertIn("Failing", fc.release_outcome([codeql("2 new alerts", conclusion="failure")])[1])
+
     def test_gate(self):
         ok = (True, "fine")
         self.assertEqual(fc.gate(ok, [], ok)[0], "success")
@@ -724,6 +739,23 @@ class CycleTests(unittest.TestCase):
         self.make(gh, state={"repos": {REPO: {"reviewed": FIT}}, "posted": {}}).run()
         self.assertEqual(self.checks(gh, "fitment")[0]["conclusion"], "failure")
         self.assertFalse([b for p, b in gh.posts if p == f"/repos/{REPO}/pulls"])
+
+    def test_incomplete_code_scanning_holds_the_release_but_not_the_promotion(self):
+        partial = {"check_runs": [*green()["check_runs"], {
+            "name": "CodeQL", "status": "completed", "conclusion": "neutral",
+            "app": {"slug": "github-advanced-security"}, "output": {"title": "6 configurations not found"}}]}
+        gh = FakeGitHub(routes(**{
+            f"/repos/{REPO}/compare/main...fitment": promoted(),
+            f"/repos/{REPO}/compare/fitment...dev-daily": {"ahead_by": 3},
+            f"/repos/{REPO}/commits/{FIT}/check-runs": partial,
+            f"/repos/{REPO}/commits/{DAILY}/check-runs": partial,
+        }))
+        self.make(gh, state={"repos": {REPO: {"reviewed": FIT}}, "posted": {}}).run()
+        gate = self.checks(gh, "fitment")[0]
+        self.assertEqual(gate["conclusion"], "failure")
+        self.assertIn("Code scanning is incomplete", gate["output"]["summary"])
+        pulls = [(b["head"], b["base"]) for p, b in gh.posts if p == f"/repos/{REPO}/pulls"]
+        self.assertEqual(pulls, [("dev-daily", "fitment")])
 
     def test_green_dev_daily_ahead_is_promoted_once(self):
         gh = FakeGitHub(routes(**{f"/repos/{REPO}/compare/fitment...dev-daily": {"ahead_by": 3}}))

@@ -35,7 +35,7 @@ repository in `config/fitment.json` it:
 | Review | The [fitment reviewer](../../prompts/fitment-reviewer.md) reads the `fitment` commits not reviewed yet (file names, patches and commit messages; never runs code) |
 | Findings | One issue per finding, labelled `fitment`, its severity and its kind, assigned to whoever last changed the file, and never filed twice while open |
 | Follow-ups | A `minor` finding in a file changed by a commit that says `Fixes #N` for a `fitment` issue becomes a comment on #N, not a new issue, and is never posted twice. `blocker` and `major` findings always get their own issue. Follow-ups do not hold the gate |
-| Gate | `fitment` on the `fitment` head fails while another check on it fails, a `blocker` or `major` fitment issue is open, or the review could not run |
+| Gate | `fitment` on the `fitment` head fails while another check on it fails, GitHub code scanning reports that a language scanned on the default branch was not scanned on it ("configurations not found"), a `blocker` or `major` fitment issue is open, or the review could not run |
 | Promotion | Opens `dev-daily` → `fitment` when `dev-daily` is ahead and its CI is green, and `fitment` → `main` when the gate passes. In the same cycle, Ring 0 checks the new PR’s exact head against the eligible SHA and the live PR before posting `fitment/source` |
 
 ### Shared skill copies
