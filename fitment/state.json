@@ -641,6 +641,7 @@
     "dlworrell/evo:fitment:3718af1dee45db98fbb054faf08e578ca3150f4e": "failure:Not ready for release:16f510f1004d",
     "dlworrell/evo:fitment:3f12650167e65c0f2846991e9bc2d3839981d6fb": "failure:Not ready for release:e6fa8f1555cb",
     "dlworrell/evo:fitment:4ab2502b183aac45a3248e9cb33d1d97c6ff3355": "success:Ready for release:8af0feece047",
+    "dlworrell/evo:fitment:4d9ab2b7d0342b2a37ab5b0d0b3fd95d7820acb0": "failure:Not ready for release:eeefa8954eea",
     "dlworrell/evo:fitment:53fa9152295ad1a173cfa79f73850be771822f9e": "failure:Not ready for release:48958b2cff64",
     "dlworrell/evo:fitment:54a453e7b7ce042ba2d5f75ce750bfc9c642f27d": "failure:Not ready for release:8d0bbb6daa5b",
     "dlworrell/evo:fitment:570f17705ab0b0d2fbf2568f23982e3651a561c9": "failure:Not ready for release:052347ef1385",
@@ -778,47 +779,6 @@
       "reviewed": "74b5aaeb13cafb73c3ee1d3770744cb37fcb6d28"
     },
     "dlworrell/evo": {
-      "pending_compare": "https://github.com/dlworrell/evo/compare/e641a198d1c16bf0c1af84dec0189e764f37c713...4d9ab2b7d0342b2a37ab5b0d0b3fd95d7820acb0",
-      "pending_findings": [
-        {
-          "detail": "dispositions.py `load()` adds a new check: `if not isinstance(gone, list) or not all(type(number) is int and number > 0 for number in gone): raise ValueError(f\"{name}: gone must list alert numbers\")`. D4 covers how `gone` changes the plan. The D2 refusal cases and the module docstring were not extended, so nothing checks that a non-list value, zero, a negative number or a boolean (`true` passes `isinstance(int)` but is meant to fail `type(...) is int`) is refused.",
-          "file": "tools/ci_security/test_dispositions.py",
-          "kind": "test",
-          "remedy": "Add D2 sub-tests that load entries with `gone = 5`, `gone = [0]`, `gone = [-1]`, `gone = [true]` and `gone = [\"208\"]` and assert ValueError. Update the D2 line in the docstring to name the `gone` check.",
-          "severity": "minor",
-          "title": "No refusal test for an invalid `gone` list in the dispositions file"
-        },
-        {
-          "detail": "When an approved alert is not found or exceeds its count, `run_dismiss` now prints `more than recorded: #N ...` lines. It also queries the other SCANNED_REFS and prints `found on {other}: {path} {rule}`. ADR-0049's Correction promises this: \"When an alert is missing, the run also names the scanned branches that do show it.\" test_d6_apply checks only the ValueError message on stderr. It never asserts the stdout diagnostics, and it never checks that the other refs are queried only on failure.",
-          "file": "tools/ci_security/test_dispositions.py",
-          "kind": "test",
-          "remedy": "Capture stdout in test_d6_apply. For the 'not found' case, have the mocked request return the alert only for a different ref, then assert the `found on refs/heads/...` line. For the count case, assert the `more than recorded: #8` line. Also assert that a successful run makes no list request for the other refs.",
-          "severity": "minor",
-          "title": "New --approved diagnostics (\"found on\", \"more than recorded\") are untested"
-        },
-        {
-          "detail": "The except clause widens from `pwndbg.dbg_mod.DebuggerError` to `BaseException`. It unlinks `local_path`, converts only DebuggerError to OSError, and re-raises everything else. LOCAL-CHANGES records this as a security fix: \"removed after any failure (py/insecure-temporary-file)\". Another vendored fix in the same table ships with a test (evmole cli.test.mjs), but no test here shows that a non-DebuggerError, such as KeyboardInterrupt or RuntimeError, removes the file and propagates unchanged.",
-          "file": "rea/third_party/pwndbg/pwndbg/pwndbg/aglib/file.py",
-          "kind": "test",
-          "remedy": "Add a unit test that mocks `download_remote_file` to raise a non-DebuggerError and checks that the mkstemp file is gone and the original exception type is raised. Also check that a DebuggerError still surfaces as OSError. Alternatively, record in LOCAL-CHANGES why no test is provided.",
-          "severity": "minor",
-          "title": "Temp-file cleanup on any failure has no regression test"
-        }
-      ],
-      "pending_followups": {
-        "docs/adr/ADR-0049-language-matched-security-checks.md": 314,
-        "docs/engineering/code-scanning-approvals.toml": 314,
-        "docs/specs/EVO-005-compatibility-contract.md": 307,
-        "rea/LOCAL-CHANGES.md": 310,
-        "rea/third_party/evmole/evmole/agent/mcp/README.md": 309,
-        "rea/third_party/evmole/evmole/agent/mcp/package-lock.json": 309,
-        "rea/third_party/evmole/evmole/agent/mcp/package.json": 309,
-        "rea/third_party/pwndbg/pwndbg/pwndbg/aglib/file.py": 308,
-        "scripts/stability_baseline.py": 311,
-        "tests/test_stability_baseline.py": 311,
-        "tools/ci_security/dispositions.py": 314,
-        "tools/ci_security/test_dispositions.py": 314
-      },
       "reviewed": "4d9ab2b7d0342b2a37ab5b0d0b3fd95d7820acb0"
     },
     "dlworrell/herkules-1934-english": {
